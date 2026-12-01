@@ -16,6 +16,45 @@ static juce::Colour portColour (const PortSpec& p)
     return theme::cv;
 }
 
+static void drawClusterGlyph (juce::Graphics& g, juce::Point<float> c, NodeCluster cluster)
+{
+    const auto col = theme::clusterColour ((int) cluster);
+    g.setColour (col);
+    juce::Path p;
+
+    switch (cluster)
+    {
+        case NodeCluster::source:
+            p.startNewSubPath (c.x - 5.0f, c.y + 2.0f);
+            p.cubicTo (c.x - 2.0f, c.y - 6.0f, c.x + 2.0f, c.y + 6.0f, c.x + 5.0f, c.y - 2.0f);
+            g.strokePath (p, juce::PathStrokeType (1.4f));
+            break;
+        case NodeCluster::shape:
+            p.startNewSubPath (c.x - 5.0f, c.y + 3.0f);
+            p.lineTo (c.x, c.y - 4.0f);
+            p.lineTo (c.x, c.y + 3.0f);
+            p.lineTo (c.x + 5.0f, c.y - 4.0f);
+            g.strokePath (p, juce::PathStrokeType (1.3f));
+            break;
+        case NodeCluster::mod:
+            p.startNewSubPath (c.x - 5.0f, c.y + 3.0f);
+            p.lineTo (c.x - 5.0f, c.y - 3.0f);
+            p.lineTo (c.x - 1.0f, c.y - 3.0f);
+            p.lineTo (c.x - 1.0f, c.y + 3.0f);
+            p.lineTo (c.x + 3.0f, c.y + 3.0f);
+            p.lineTo (c.x + 3.0f, c.y - 3.0f);
+            g.strokePath (p, juce::PathStrokeType (1.2f));
+            break;
+        case NodeCluster::fx:
+            g.drawEllipse (c.x - 4.0f, c.y - 4.0f, 8.0f, 8.0f, 1.2f);
+            g.fillEllipse (c.x - 1.2f, c.y - 1.2f, 2.4f, 2.4f);
+            break;
+        default:
+            g.drawRect (c.x - 4.0f, c.y - 4.0f, 8.0f, 8.0f, 1.2f);
+            break;
+    }
+}
+
 PatchCanvas::PatchCanvas()
 {
     setWantsKeyboardFocus (true);
@@ -233,6 +272,31 @@ juce::String PatchCanvas::formatParam (NodeType type, int param, float v) const
             if (param == 0) return juce::String (1.0f + v * 30.0f, 0) + "/s";
             if (param == 2) return juce::String ((v * 2.0f - 1.0f) * 12.0f, 1) + "st";
             return pct();
+
+        case NodeType::freq:
+            if (param == 0) return juce::String ((v * 2.0f - 1.0f) * 2000.0f, 0) + "Hz";
+            return pct();
+
+        case NodeType::pluck:
+            return pct();
+
+        case NodeType::samplehold:
+            return pct();
+
+        case NodeType::envf:
+            if (param < 2) return juce::String (0.001f + v * 1.5f, 2) + "s";
+            return pct();
+
+        case NodeType::hydra:
+            return pct();
+
+        case NodeType::quant:
+            if (param == 0) return discreteParamName (type, 0, v);
+            return juce::String ((int) std::round (v * 11.0f)) + "st";
+
+        case NodeType::input:
+        case NodeType::mult:
+            return {};
     }
 
     return pct();
@@ -242,6 +306,7 @@ void PatchCanvas::drawControl (juce::Graphics& g, const PatchNode& n, int param,
                                juce::Rectangle<float> area)
 {
     const auto& spec = nodeSpec (n.type);
+    const auto accent = theme::clusterColour ((int) clusterOf (n.type));
     const float v = juce::jlimit (0.0f, 1.0f, n.params[(size_t) param]);
 
     g.setColour (theme::ink);
@@ -254,7 +319,7 @@ void PatchCanvas::drawControl (juce::Graphics& g, const PatchNode& n, int param,
         auto box = area.withTrimmedLeft (58.0f);
         g.setColour (theme::paper);
         g.fillRect (box);
-        g.setColour (theme::ink);
+        g.setColour (accent);
         g.drawRect (box, 1.0f);
         g.setFont (theme::font (7.0f, true));
         g.drawText (formatParam (n.type, param, v), box.reduced (3.0f, 0.0f),
@@ -283,10 +348,16 @@ void PatchCanvas::drawNode (juce::Graphics& g, const PatchNode& n, bool isSelect
     const auto& spec = nodeSpec (n.type);
     const int maxPorts = juce::jmax ((int) spec.inputs.size(), (int) spec.outputs.size());
 
+    const auto cluster = clusterOf (n.type);
+    const auto accent = theme::clusterColour ((int) cluster);
+
     g.setColour (theme::paper);
     g.fillRect (r);
     g.setColour (theme::ink);
     g.drawRect (r, 1.0f);
+
+    g.setColour (accent);
+    g.fillRect (r.getX(), r.getY(), 5.0f, r.getHeight());
 
     if (isSelected)
     {
@@ -297,14 +368,15 @@ void PatchCanvas::drawNode (juce::Graphics& g, const PatchNode& n, bool isSelect
     }
 
     g.setColour (theme::ink);
-    g.fillRect (r.getX(), r.getY(), r.getWidth(), 20.0f);
+    g.fillRect (r.getX() + 5.0f, r.getY(), r.getWidth() - 5.0f, 20.0f);
+    drawClusterGlyph (g, { r.getX() + 14.0f, r.getY() + 10.0f }, cluster);
     g.setColour (theme::paper);
-    g.setFont (theme::titleFont (8.5f));
+    g.setFont (theme::titleFont (8.2f));
     g.drawText ("[" + juce::String (n.id).paddedLeft ('0', 2) + "] " + spec.name,
-                r.getX() + 8.0f, r.getY(), r.getWidth() - 54.0f, 20.0f,
+                r.getX() + 24.0f, r.getY(), r.getWidth() - 72.0f, 20.0f,
                 juce::Justification::centredLeft, false);
-    g.setFont (theme::font (7.0f));
-    g.drawText (spec.code, r.getX() + r.getWidth() - 42.0f, r.getY(), 34.0f, 20.0f,
+    g.setFont (theme::font (6.5f));
+    g.drawText (clusterCode (cluster), r.getX() + r.getWidth() - 36.0f, r.getY(), 28.0f, 20.0f,
                 juce::Justification::centredRight, false);
 
     // ports
@@ -467,14 +539,14 @@ void PatchCanvas::mouseDown (const juce::MouseEvent& e)
         }
 
         juce::PopupMenu menu;
-        for (int i = 0; i < kNumNodeTypes; ++i)
-            menu.addItem (100 + i, nodeSpec (nodeTypeFromIndex (i)).name);
+        for (auto type : availableNodeTypes())
+            menu.addItem (100 + (int) type, nodeSpec (type).name);
 
         menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this),
             [this, pos] (int result)
             {
                 if (result >= 100)
-                    addNode (nodeTypeFromIndex (result - 100), pos.toInt());
+                    addNode ((NodeType) (result - 100), pos.toInt());
             });
         return;
     }

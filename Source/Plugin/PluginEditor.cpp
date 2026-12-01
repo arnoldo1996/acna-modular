@@ -86,7 +86,7 @@ ACNAModularEditor::ACNAModularEditor (ACNAModularProcessor& p)
 
     setResizable (true, true);
     setResizeLimits (1200, 760, 2400, 1600);
-    setSize (1500, 940);
+    setSize (1560, 940);
     setWantsKeyboardFocus (true);
     startTimerHz (30);
 }
@@ -235,7 +235,11 @@ void ACNAModularEditor::paint (juce::Graphics& g)
     g.drawText ("MODULAR / PATCH", 12, 18, 210, 22, juce::Justification::centredLeft, false);
     g.setColour (theme::muted);
     g.setFont (theme::font (6.8f));
-    g.drawText ("NODE PATCHER  ·  0.2", 13, 39, 190, 10, juce::Justification::centredLeft, false);
+#if defined (ACNA_MODULAR_FX)
+    g.drawText ("NODE PATCHER  ·  FX  ·  0.4", 13, 39, 190, 10, juce::Justification::centredLeft, false);
+#else
+    g.drawText ("NODE PATCHER  ·  INSTRUMENT  ·  0.4", 13, 39, 240, 10, juce::Justification::centredLeft, false);
+#endif
 
     g.setColour (theme::muted);
     g.setFont (theme::font (7.0f));
@@ -278,7 +282,7 @@ void ACNAModularEditor::resized()
 
     statusArea = area.removeFromBottom (22);
 
-    palette.setBounds (area.removeFromLeft (156));
+    palette.setBounds (area.removeFromLeft (220));
     canvas.setBounds (area);
 
     const int W = getWidth();

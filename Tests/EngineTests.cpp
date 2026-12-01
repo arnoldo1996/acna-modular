@@ -139,6 +139,43 @@ int main()
         std::cout << "  [ok] ACNA module bank peak " << bankPeak << "\n";
     }
 
+    // New ACNA utility/performance bank: input, freq, pluck, S&H, env follower, mult, hydra, quant
+    Patch bank2;
+    const int k2 = bank2.addNode (NodeType::key, 20, 20);
+    const int plk = bank2.addNode (NodeType::pluck, 230, 20);
+    const int frq = bank2.addNode (NodeType::freq, 470, 20);
+    const int hyd = bank2.addNode (NodeType::hydra, 700, 20);
+    const int o2 = bank2.addNode (NodeType::output, 940, 20);
+    const int lfo2 = bank2.addNode (NodeType::lfo, 20, 280);
+    const int sh = bank2.addNode (NodeType::samplehold, 230, 280);
+    const int qnt = bank2.addNode (NodeType::quant, 470, 280);
+    const int mul = bank2.addNode (NodeType::mult, 700, 280);
+    const int eff = bank2.addNode (NodeType::envf, 230, 450);
+    const int inp = bank2.addNode (NodeType::input, 20, 450);
+
+    bank2.connect (k2, 0, plk, 0);
+    bank2.connect (k2, 1, plk, 1);
+    bank2.connect (plk, 0, frq, 0);
+    bank2.connect (frq, 0, hyd, 0);
+    bank2.connect (hyd, 0, o2, 0);
+    bank2.connect (lfo2, 0, sh, 0);
+    bank2.connect (k2, 1, sh, 1);
+    bank2.connect (sh, 0, qnt, 0);
+    bank2.connect (qnt, 0, mul, 0);
+    bank2.connect (inp, 0, eff, 0);
+    bank2.connect (eff, 0, mul, 0);
+
+    const float bank2Peak = runPatch (engine, bank2, 20, true);
+    if (bank2Peak < 1.0e-4f)
+    {
+        std::cout << "  [fail] utility bank peak " << bank2Peak << "\n";
+        ok = false;
+    }
+    else
+    {
+        std::cout << "  [ok] utility bank peak " << bank2Peak << "\n";
+    }
+
     // Cycle rejection
     Patch cycle = makeInitPatch();
     const auto* vcfNode = cycle.findNode (cycle.nodes[2].id);

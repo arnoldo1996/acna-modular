@@ -1,9 +1,9 @@
 # ACNA MODULAR
 
-**A true node-and-cable modular synth.**
+**A true node-and-cable modular synth — instrument and FX in one engine.**
 
 Place modules, drag cables between ports, and build the signal path yourself.
-`v0.3.0` · VST3 + Standalone · Windows x64 · JUCE 8 / C++20
+`v0.4.0` · VST3 + Standalone · Windows x64 · JUCE 8 / C++20
 
 ![ACNA MODULAR node canvas](docs/images/main.png)
 
@@ -61,6 +61,14 @@ An output can fan out to many inputs; each input takes one cable. Cycles are rej
 | **RESONATOR** | Audio in → audio out | Tune, Decay, Mix | Three tuned comb resonators |
 | **PARTICLE** | Audio in → audio out | Rate, Size, Pitch, Mix | Granular cloud |
 | **COMP** | Audio in → audio out | Threshold, Ratio, Makeup | Dynamics compressor |
+| **INPUT** | audio out | — | External audio input (FX build) |
+| **FREQ** | Audio in → audio out | Freq, Mix | Ring frequency shifter |
+| **PLUCK** | Pitch, Gate in → audio out | Decay, Bright, Level | Karplus-Strong plucked string |
+| **S&H** | CV in, Trigger in → CV out | Slew | Sample and hold |
+| **ENV F** | Audio in → CV out | Attack, Release, Gain | Envelope follower |
+| **MULT** | CV in → 3 CV outs | — | Multiple / fan-out |
+| **HYDRA** | Audio in → audio out | Low, Mid, High, Mix | Three-band spectral filter bank |
+| **QUANT** | CV in → CV out | Scale, Root | Pitch quantiser |
 
 ---
 
@@ -82,6 +90,9 @@ An output can fan out to many inputs; each input takes one cable. Cycles are rej
 
 ## Design
 
+Nodes are colour-coded by cluster — sources in vermillion, shapers in mustard, modulation in
+ultramarine, effects in green, utilities in grey — with a small schematic glyph in each header.
+
 The interface is deliberately a **paper-and-ink instrument panel**, not a dark dashboard: a
 warm paper canvas, hairline grid, black node headers, monospaced labels, vermillion audio cables
 and ultramarine CV cables. No gradients, glow, glass or rounded cards.
@@ -93,16 +104,18 @@ and ultramarine CV cables. No gradients, glow, glass or rounded cards.
 Run the installer:
 
 ```
-dist\ACNA_MODULAR_0.3.0_Setup.exe
+dist\ACNA_MODULAR_0.4.0_Setup.exe
 ```
 
 | What | Where |
 |------|-------|
-| VST3 | `C:\Program Files\Common Files\VST3\ACNA MODULAR.vst3` |
-| Standalone | `C:\Program Files\ACNA AUDIO\ACNA MODULAR\` |
+| Instrument VST3 | `C:\Program Files\Common Files\VST3\ACNA MODULAR.vst3` |
+| FX VST3 | `C:\Program Files\Common Files\VST3\ACNA MODULAR FX.vst3` |
+| Instrument standalone | `C:\Program Files\ACNA AUDIO\ACNA MODULAR\ACNA MODULAR.exe` |
+| FX standalone | `C:\Program Files\ACNA AUDIO\ACNA MODULAR\ACNA MODULAR FX.exe` |
 | Patches | `Documents\ACNA MODULAR\Patches` |
 
-Portable ZIP: `dist\ACNA_MODULAR_0.3.0_Windows_x64.zip`.
+Portable ZIP: `dist\ACNA_MODULAR_0.4.0_Windows_x64.zip`.
 
 ---
 
@@ -118,10 +131,12 @@ local `JUCE/` tree is absent.
 
 | Artefact | Path |
 |---|---|
-| Installer | `dist\ACNA_MODULAR_0.3.0_Setup.exe` |
-| Portable ZIP | `dist\ACNA_MODULAR_0.3.0_Windows_x64.zip` |
-| VST3 | `dist\ACNA MODULAR.vst3` |
-| Standalone | `dist\ACNA MODULAR.exe` |
+| Installer | `dist\ACNA_MODULAR_0.4.0_Setup.exe` |
+| Portable ZIP | `dist\ACNA_MODULAR_0.4.0_Windows_x64.zip` |
+| Instrument VST3 | `dist\ACNA MODULAR.vst3` |
+| FX VST3 | `dist\ACNA MODULAR FX.vst3` |
+| Instrument standalone | `dist\ACNA MODULAR.exe` |
+| FX standalone | `dist\ACNA MODULAR FX.exe` |
 
 ---
 
@@ -149,6 +164,6 @@ non-finite output, verifies cycle rejection and round-trips the graph state.
 
 ## Status
 
-**0.3.0** is a working monophonic node modular with 25 modules. The graph, patching, presets, editor, installer and
+**0.4.0** is a dual instrument/FX node modular with 33 modules. The graph, patching, presets, editor, installer and
 standalone build are complete. Planned: polyphony, host-synced LFOs, per-node preset files,
 MIDI learn, MPE and a macOS build.

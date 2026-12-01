@@ -2,7 +2,7 @@
 
 **A node-and-cable modular synth.**
 
-Version 0.3.0 · VST3 + Standalone · Windows x64
+Version 0.4.0 · Instrument + FX · VST3 + Standalone · Windows x64
 
 ---
 
@@ -12,8 +12,9 @@ Run `ACNA_MODULAR_0.2.0_Setup.exe`, or unpack `ACNA_MODULAR_0.2.0_Windows_x64.zi
 
 | What | Where |
 |------|-------|
-| VST3 | `C:\Program Files\Common Files\VST3\ACNA MODULAR.vst3` |
-| Standalone | `C:\Program Files\ACNA AUDIO\ACNA MODULAR\` |
+| Instrument VST3 | `C:\Program Files\Common Files\VST3\ACNA MODULAR.vst3` |
+| FX VST3 | `C:\Program Files\Common Files\VST3\ACNA MODULAR FX.vst3` |
+| Standalones | `C:\Program Files\ACNA AUDIO\ACNA MODULAR\` |
 | Patches | `Documents\ACNA MODULAR\Patches` |
 
 ---
@@ -24,6 +25,9 @@ Run `ACNA_MODULAR_0.2.0_Setup.exe`, or unpack `ACNA_MODULAR_0.2.0_Windows_x64.zi
 2. The default patch is already wired: KEY → VCO → VCF → VCA → OUTPUT, with ADSR → VCA CV and
    LFO → VCF CUTOFF.
 3. Play the keyboard at the bottom or send MIDI.
+
+Use **ACNA MODULAR** on an instrument track, or **ACNA MODULAR FX** on an audio track and add an
+**INPUT** node to bring the track audio into the graph.
 
 If you hear nothing, the signal path is broken. Check that **VCO OUT** reaches **VCF IN**,
 **VCF OUT** reaches **VCA IN**, and **VCA OUT** reaches **OUTPUT IN**.
@@ -80,6 +84,14 @@ blue is CV, green is gate. A cable that creates a loop or joins the wrong signal
 | **RESONATOR** | Tuned comb bank |
 | **PARTICLE** | Granular cloud |
 | **COMP** | Compressor |
+| **INPUT** | External audio input (FX build) |
+| **FREQ** | Ring frequency shifter |
+| **PLUCK** | Karplus-Strong string |
+| **S&H** | Sample and hold |
+| **ENV F** | Envelope follower |
+| **MULT** | CV multiple |
+| **HYDRA** | Three-band filter bank |
+| **QUANT** | Pitch quantiser |
 
 Detailed parameters are in `docs/02-modules.md`.
 

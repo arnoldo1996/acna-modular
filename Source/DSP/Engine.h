@@ -23,7 +23,8 @@ public:
     void noteOff (int midiNote);
     void allNotesOff();
 
-    void process (juce::AudioBuffer<float>&, const juce::MidiBuffer&, double bpm);
+    void process (juce::AudioBuffer<float>&, const juce::MidiBuffer&, double bpm,
+                  const float* externalInput = nullptr);
 
     float peakLeft() const;
     float peakRight() const;

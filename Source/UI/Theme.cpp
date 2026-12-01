@@ -21,6 +21,18 @@ void drawPanel (juce::Graphics& g, juce::Rectangle<float> b, juce::Colour fill)
     g.drawRect (b, 1.0f);
 }
 
+juce::Colour clusterColour (int cluster)
+{
+    switch (cluster)
+    {
+        case 0: return audio;
+        case 1: return selected;
+        case 2: return cv;
+        case 3: return gate;
+        default: return muted;
+    }
+}
+
 //==============================================================================
 void Meter::paint (juce::Graphics& g)
 {

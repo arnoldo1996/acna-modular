@@ -11,9 +11,11 @@ $root      = Split-Path -Parent $PSScriptRoot
 $build     = Join-Path $root 'build'
 $dist      = Join-Path $root 'dist'
 $stage     = Join-Path $build 'package'
-$version   = '0.3.0'
+$version   = '0.4.0'
 $product   = 'ACNA MODULAR'
 $vst3Name  = 'ACNA MODULAR.vst3'
+$productFx = 'ACNA MODULAR FX'
+$vst3Fx    = 'ACNA MODULAR FX.vst3'
 
 function Step($text) { Write-Host "`n== $text ==" -ForegroundColor Cyan }
 
@@ -36,14 +38,23 @@ if (-not $SkipTests) {
 $release    = Join-Path $build 'ACNA_MODULAR_artefacts\Release'
 $standalone = Join-Path $release "Standalone\$product.exe"
 $vst3       = Join-Path $release "VST3\$vst3Name"
-if (-not (Test-Path $standalone)) { throw "Standalone not found: $standalone" }
-if (-not (Test-Path $vst3))       { throw "VST3 bundle not found: $vst3" }
+
+$fxRelease    = Join-Path $build 'ACNA_MODULAR_FX_artefacts\Release'
+$fxStandalone = Join-Path $fxRelease "Standalone\$productFx.exe"
+$fxVst3       = Join-Path $fxRelease "VST3\$vst3Fx"
+
+if (-not (Test-Path $standalone))   { throw "Standalone not found: $standalone" }
+if (-not (Test-Path $vst3))         { throw "VST3 bundle not found: $vst3" }
+if (-not (Test-Path $fxStandalone)) { throw "FX standalone not found: $fxStandalone" }
+if (-not (Test-Path $fxVst3))       { throw "FX VST3 bundle not found: $fxVst3" }
 
 Step 'Stage package'
 if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
 New-Item -ItemType Directory -Force -Path $stage, (Join-Path $stage 'Documentation'), (Join-Path $stage 'VST3') | Out-Null
 Copy-Item $standalone (Join-Path $stage "$product.exe")
+Copy-Item $fxStandalone (Join-Path $stage "$productFx.exe")
 Copy-Item -Recurse $vst3 (Join-Path $stage "VST3\$vst3Name")
+Copy-Item -Recurse $fxVst3 (Join-Path $stage "VST3\$vst3Fx")
 Copy-Item (Join-Path $root 'README.md') (Join-Path $stage 'Documentation\README.md')
 Get-ChildItem (Join-Path $root 'docs') -File |
     Where-Object { $_.Extension -in '.md', '.docx' } |
@@ -53,16 +64,20 @@ $install = @"
 $product $version - Windows x64
 ================================
 
-Standalone
-  Run "ACNA MODULAR.exe" from this folder. No installation is required.
+Two builds share the same node graph engine:
+  ACNA MODULAR      instrument (VST3 + standalone)
+  ACNA MODULAR FX   effect processor (VST3 + standalone, audio input)
 
-VST3 plug-in
-  Copy the "VST3\$vst3Name" folder to:
+Standalone
+  Run either "ACNA MODULAR.exe" or "ACNA MODULAR FX.exe".
+
+VST3 plug-ins
+  Copy both "VST3\$vst3Name" and "VST3\$vst3Fx" to:
     C:\Program Files\Common Files\VST3\
   Then rescan plug-ins in your DAW.
 
 Recommended
-  Use the installer (ACNA_MODULAR_${version}_Setup.exe). It writes the VST3 to
+  Use the installer (ACNA_MODULAR_${version}_Setup.exe). It writes both VST3s to
   the shared VST3 folder, creates shortcuts and registers an uninstaller.
 
 Documentation
@@ -96,8 +111,11 @@ try {
 
 Step 'Loose binaries'
 Copy-Item $standalone (Join-Path $dist "$product.exe") -Force
+Copy-Item $fxStandalone (Join-Path $dist "$productFx.exe") -Force
 if (Test-Path (Join-Path $dist $vst3Name)) { Remove-Item -Recurse -Force (Join-Path $dist $vst3Name) }
+if (Test-Path (Join-Path $dist $vst3Fx)) { Remove-Item -Recurse -Force (Join-Path $dist $vst3Fx) }
 Copy-Item -Recurse $vst3 (Join-Path $dist $vst3Name)
+Copy-Item -Recurse $fxVst3 (Join-Path $dist $vst3Fx)
 
 Step 'Checksums'
 Get-ChildItem $dist -File | Where-Object { $_.Extension -in '.exe', '.zip' } |

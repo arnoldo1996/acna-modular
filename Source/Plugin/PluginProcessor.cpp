@@ -2,7 +2,12 @@
 #include "Plugin/PluginEditor.h"
 
 ACNAModularProcessor::ACNAModularProcessor()
+#if defined (ACNA_MODULAR_FX)
+    : AudioProcessor (BusesProperties().withInput ("Input", juce::AudioChannelSet::stereo(), true)
+                                       .withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
+#else
     : AudioProcessor (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
+#endif
       apvts (*this, nullptr, "PARAMETERS", acna::modular::createLayout()),
       currentPatch (std::make_shared<acna::modular::Patch> (acna::modular::makeInitPatch()))
 {
@@ -13,6 +18,10 @@ void ACNAModularProcessor::prepareToPlay (double sampleRate, int samplesPerBlock
 {
     engine.prepare (sampleRate, samplesPerBlock);
     engine.setPatch (currentPatch);
+#if defined (ACNA_MODULAR_FX)
+    fxInput.setSize (2, samplesPerBlock);
+    fxInput.clear();
+#endif
     keyboardState.reset();
 }
 
@@ -24,12 +33,30 @@ void ACNAModularProcessor::releaseResources()
 bool ACNAModularProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
 {
     const auto out = layouts.getMainOutputChannelSet();
-    return out == juce::AudioChannelSet::stereo() || out == juce::AudioChannelSet::mono();
+    if (out != juce::AudioChannelSet::stereo() && out != juce::AudioChannelSet::mono())
+        return false;
+#if defined (ACNA_MODULAR_FX)
+    const auto in = layouts.getMainInputChannelSet();
+    if (in != juce::AudioChannelSet::stereo() && in != juce::AudioChannelSet::mono())
+        return false;
+#endif
+    return true;
 }
 
 void ACNAModularProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
 {
     juce::ScopedNoDenormals noDenormals;
+
+#if defined (ACNA_MODULAR_FX)
+    if (buffer.getNumChannels() > 0)
+    {
+        const int n = juce::jmin (buffer.getNumSamples(), fxInput.getNumSamples());
+        fxInput.copyFrom (0, 0, buffer, 0, 0, n);
+        if (buffer.getNumChannels() > 1 && fxInput.getNumChannels() > 1)
+            fxInput.copyFrom (1, 0, buffer, 1, 0, n);
+    }
+#endif
+
     buffer.clear();
 
     keyboardState.processNextMidiBuffer (midi, 0, buffer.getNumSamples(), true);
@@ -39,7 +66,11 @@ void ACNAModularProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
             if (auto bpm = pos->getBpm())
                 hostBpm.store (*bpm);
 
+#if defined (ACNA_MODULAR_FX)
+    engine.process (buffer, midi, hostBpm.load(), fxInput.getReadPointer (0));
+#else
     engine.process (buffer, midi, hostBpm.load());
+#endif
 
     if (auto* m = apvts.getRawParameterValue (acna::modular::ids::master))
         buffer.applyGain (m->load());

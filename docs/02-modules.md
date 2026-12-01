@@ -118,3 +118,36 @@ The palette also includes these ACNA-family modules:
 
 The VCO remains the straightforward oscillator; ABYSS, FRACTURE, MUTANT and SUBCORE provide the
 ACNA oscillator flavours.
+
+
+---
+
+## Instrument / FX build
+
+`ACNA MODULAR` is the instrument build. `ACNA MODULAR FX` is the effect build: it has a stereo
+audio input and exposes it as an **INPUT** node. Add INPUT anywhere in the graph to process live
+audio instead of the internal oscillators. Both builds share the same 33-module palette, graph,
+presets and state format; the instrument simply hides the INPUT node.
+
+## Latest nodes
+
+| Node | Ports | Controls | Character |
+|---|---|---|---|
+| **INPUT** | audio out | — | External audio (FX build) |
+| **FREQ** | Audio in → audio | Freq, Mix | Ring frequency shifter |
+| **PLUCK** | Pitch, Gate in → audio | Decay, Bright, Level | Karplus-Strong string |
+| **S&H** | CV in, Trigger in → CV | Slew | Sample and hold |
+| **ENV F** | Audio in → CV | Attack, Release, Gain | Envelope follower |
+| **MULT** | CV in → A/B/C CV | — | Multiple |
+| **HYDRA** | Audio in → audio | Low, Mid, High, Mix | Three-band filter bank |
+| **QUANT** | CV in → CV | Scale, Root | Pitch quantiser |
+
+## Clusters
+
+| Cluster | Modules |
+|---|---|
+| **SRC** | KEY, VCO, NOISE, ABYSS, FRACTURE, MUTANT, SUBCORE, PLUCK, INPUT |
+| **SHP** | VCF, DRIVE, CRUSH, TAPE, HYDRA |
+| **MOD** | LFO, ADSR, ATT, S&H, ENV F, MULT, QUANT |
+| **FX** | CHORUS, PHASER, FLANGER, DELAY, REVERB, RESONATOR, PARTICLE, FREQ, COMP |
+| **UTL** | MIX 4, OUTPUT |

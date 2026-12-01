@@ -57,6 +57,7 @@ public:
     juce::AudioProcessorValueTreeState apvts;
     acna::modular::Engine engine;
     juce::MidiKeyboardState keyboardState;
+    juce::AudioBuffer<float> fxInput;
     std::atomic<double> hostBpm { 120.0 };
 
 private:

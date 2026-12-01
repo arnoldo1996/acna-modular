@@ -36,6 +36,7 @@ inline juce::Font titleFont (float size)
 
 void drawJack (juce::Graphics&, juce::Point<float>, float radius, juce::Colour, bool filled);
 void drawPanel (juce::Graphics&, juce::Rectangle<float>, juce::Colour fill = paper);
+juce::Colour clusterColour (int cluster);   // 0 source, 1 shape, 2 mod, 3 fx, 4 util
 
 //==============================================================================
 class Meter : public juce::Component

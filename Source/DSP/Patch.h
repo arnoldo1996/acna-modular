@@ -33,10 +33,37 @@ enum class NodeType
     flanger,
     resonator,
     particle,
-    comp
+    comp,
+    input,
+    freq,
+    pluck,
+    samplehold,
+    envf,
+    mult,
+    hydra,
+    quant
 };
 
-constexpr int kNumNodeTypes = 25;
+constexpr int kNumNodeTypes = 33;
+
+enum class NodeCluster { source, shape, mod, fx, util };
+NodeCluster clusterOf (NodeType);
+const char* clusterCode (NodeCluster);
+
+inline std::vector<NodeType> availableNodeTypes()
+{
+    std::vector<NodeType> v;
+    for (int i = 0; i < kNumNodeTypes; ++i)
+    {
+        const auto t = (NodeType) i;
+#if ! defined (ACNA_MODULAR_FX)
+        if (t == NodeType::input)
+            continue;
+#endif
+        v.push_back (t);
+    }
+    return v;
+}
 constexpr int kMaxParams = 8;
 
 struct PortSpec

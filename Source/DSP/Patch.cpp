@@ -52,7 +52,71 @@ static const NodeSpec specs[] =
       { "RATE", "SIZE", "PITCH", "MIX" }, 210 },
     { "COMP", "CMP", { { "IN", true } }, { { "OUT", true } },
       { "THRESH", "RATIO", "MAKEUP" }, 200 },
+    { "INPUT", "IN", {}, { { "OUT", true } }, {}, 160 },
+    { "FREQ", "FRQ", { { "IN", true } }, { { "OUT", true } },
+      { "FREQ", "MIX" }, 200 },
+    { "PLUCK", "PLK", { { "PITCH", false }, { "GATE", false } }, { { "OUT", true } },
+      { "DECAY", "BRIGHT", "LEVEL" }, 210 },
+    { "S&H", "S&H", { { "IN", false }, { "TRIG", false } }, { { "OUT", false } },
+      { "SLEW" }, 190 },
+    { "ENV F", "ENV", { { "IN", true } }, { { "OUT", false } },
+      { "ATTACK", "RELEASE", "GAIN" }, 200 },
+    { "MULT", "MUL", { { "IN", false } }, { { "A", false }, { "B", false }, { "C", false } }, {}, 160 },
+    { "HYDRA", "HYD", { { "IN", true } }, { { "OUT", true } },
+      { "LOW", "MID", "HIGH", "MIX" }, 210 },
+    { "QUANT", "QNT", { { "IN", false } }, { { "OUT", false } },
+      { "SCALE", "ROOT" }, 200 },
 };
+
+NodeCluster clusterOf (NodeType type)
+{
+    switch (type)
+    {
+        case NodeType::key:
+        case NodeType::vco:
+        case NodeType::noise:
+        case NodeType::abyss:
+        case NodeType::fracture:
+        case NodeType::mutant:
+        case NodeType::subcore:
+        case NodeType::pluck:
+        case NodeType::input:       return NodeCluster::source;
+        case NodeType::vcf:
+        case NodeType::drive:
+        case NodeType::crush:
+        case NodeType::tape:
+        case NodeType::hydra:       return NodeCluster::shape;
+        case NodeType::lfo:
+        case NodeType::adsr:
+        case NodeType::att:
+        case NodeType::samplehold:
+        case NodeType::envf:
+        case NodeType::mult:
+        case NodeType::quant:       return NodeCluster::mod;
+        case NodeType::chorus:
+        case NodeType::phaser:
+        case NodeType::flanger:
+        case NodeType::delay:
+        case NodeType::reverb:
+        case NodeType::resonator:
+        case NodeType::particle:
+        case NodeType::freq:
+        case NodeType::comp:        return NodeCluster::fx;
+        default:                    return NodeCluster::util;
+    }
+}
+
+const char* clusterCode (NodeCluster c)
+{
+    switch (c)
+    {
+        case NodeCluster::source: return "SRC";
+        case NodeCluster::shape:  return "SHP";
+        case NodeCluster::mod:    return "MOD";
+        case NodeCluster::fx:     return "FX";
+        default:                  return "UTL";
+    }
+}
 
 const NodeSpec& nodeSpec (NodeType type)
 {
@@ -72,6 +136,7 @@ bool isDiscreteParam (NodeType type, int paramIndex)
     if (type == NodeType::vcf && paramIndex == 0) return true;
     if (type == NodeType::lfo && paramIndex == 1) return true;
     if (type == NodeType::subcore && paramIndex == 1) return true;
+    if (type == NodeType::quant && paramIndex == 0) return true;
     return false;
 }
 
@@ -81,6 +146,7 @@ int discreteParamCount (NodeType type, int paramIndex)
     if (type == NodeType::vcf && paramIndex == 0) return 3;
     if (type == NodeType::lfo && paramIndex == 1) return 5;
     if (type == NodeType::subcore && paramIndex == 1) return 3;
+    if (type == NodeType::quant && paramIndex == 0) return 4;
     return 0;
 }
 
@@ -108,6 +174,12 @@ juce::String discreteParamName (NodeType type, int paramIndex, float normalised)
     {
         static const char* names[] = { "SINE", "TRI", "SQUARE" };
         return names[juce::jlimit (0, 2, (int) std::floor (normalised * 3.0f))];
+    }
+
+    if (type == NodeType::quant && paramIndex == 0)
+    {
+        static const char* names[] = { "CHROMATIC", "MAJOR", "MINOR", "PENTA" };
+        return names[juce::jlimit (0, 3, (int) std::floor (normalised * 4.0f))];
     }
 
     return {};
@@ -143,6 +215,13 @@ std::array<float, kMaxParams> defaultParams (NodeType type)
         case NodeType::resonator:p[0] = 0.50f; p[1] = 0.40f; p[2] = 0.40f; break;
         case NodeType::particle: p[0] = 0.40f; p[1] = 0.40f; p[2] = 0.50f; p[3] = 0.40f; break;
         case NodeType::comp:     p[0] = 0.55f; p[1] = 0.40f; p[2] = 0.50f; break;
+        case NodeType::freq:     p[0] = 0.50f; p[1] = 0.40f; break;
+        case NodeType::pluck:    p[0] = 0.60f; p[1] = 0.55f; p[2] = 0.80f; break;
+        case NodeType::samplehold:p[0] = 0.10f; break;
+        case NodeType::envf:     p[0] = 0.10f; p[1] = 0.35f; p[2] = 0.80f; break;
+        case NodeType::hydra:    p[0] = 0.55f; p[1] = 0.55f; p[2] = 0.55f; p[3] = 0.60f; break;
+        case NodeType::quant:    p[0] = 0.0f; p[1] = 0.0f; break;
+        default: break;
     }
     return p;
 }

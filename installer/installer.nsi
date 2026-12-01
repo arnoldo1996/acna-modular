@@ -6,11 +6,13 @@ Unicode true
 !include "FileFunc.nsh"
 
 !define PRODUCT_NAME          "ACNA MODULAR"
-!define PRODUCT_VERSION       "0.3.0"
+!define PRODUCT_VERSION       "0.4.0"
 !define PRODUCT_PUBLISHER     "ACNA AUDIO"
 !define PRODUCT_WEB_SITE      "https://acna.audio"
 !define PRODUCT_EXE           "ACNA MODULAR.exe"
+!define PRODUCT_EXE_FX        "ACNA MODULAR FX.exe"
 !define VST3_BUNDLE           "ACNA MODULAR.vst3"
+!define VST3_BUNDLE_FX        "ACNA MODULAR FX.vst3"
 !define UNINSTALL_KEY         "Software\Microsoft\Windows\CurrentVersion\Uninstall\${PRODUCT_NAME}"
 
 Name "${PRODUCT_NAME} ${PRODUCT_VERSION}"
@@ -22,7 +24,7 @@ RequestExecutionLevel admin
 SetCompressor /SOLID lzma
 SetCompressorDictSize 32
 
-VIProductVersion "0.3.0.0"
+VIProductVersion "0.4.0.0"
 VIAddVersionKey "ProductName"     "${PRODUCT_NAME}"
 VIAddVersionKey "ProductVersion"  "${PRODUCT_VERSION}"
 VIAddVersionKey "CompanyName"     "${PRODUCT_PUBLISHER}"
@@ -45,6 +47,7 @@ Section "Application" SecApplication
   SectionIn RO
   SetOutPath "$INSTDIR"
   File "..\build\package\${PRODUCT_EXE}"
+  File "..\build\package\${PRODUCT_EXE_FX}"
   File "..\build\package\INSTALL.txt"
 
   SetOutPath "$INSTDIR\Documentation"
@@ -54,8 +57,10 @@ Section "Application" SecApplication
 
   CreateDirectory "$SMPROGRAMS\ACNA AUDIO"
   CreateShortcut "$SMPROGRAMS\ACNA AUDIO\${PRODUCT_NAME}.lnk" "$INSTDIR\${PRODUCT_EXE}"
+  CreateShortcut "$SMPROGRAMS\ACNA AUDIO\${PRODUCT_NAME} FX.lnk" "$INSTDIR\${PRODUCT_EXE_FX}"
   CreateShortcut "$SMPROGRAMS\ACNA AUDIO\Uninstall ${PRODUCT_NAME}.lnk" "$INSTDIR\Uninstall.exe"
   CreateShortcut "$DESKTOP\${PRODUCT_NAME}.lnk" "$INSTDIR\${PRODUCT_EXE}"
+  CreateShortcut "$DESKTOP\${PRODUCT_NAME} FX.lnk" "$INSTDIR\${PRODUCT_EXE_FX}"
 
   WriteRegStr HKLM "${UNINSTALL_KEY}" "DisplayName"     "${PRODUCT_NAME}"
   WriteRegStr HKLM "${UNINSTALL_KEY}" "DisplayVersion"  "${PRODUCT_VERSION}"
@@ -75,23 +80,30 @@ SectionEnd
 Section "VST3 plug-in" SecVST3
   SectionIn RO
   RMDir /r "$COMMONFILES64\VST3\${VST3_BUNDLE}"
+  RMDir /r "$COMMONFILES64\VST3\${VST3_BUNDLE_FX}"
   SetOutPath "$COMMONFILES64\VST3\${VST3_BUNDLE}"
   File /r "..\build\package\VST3\${VST3_BUNDLE}\*.*"
+  SetOutPath "$COMMONFILES64\VST3\${VST3_BUNDLE_FX}"
+  File /r "..\build\package\VST3\${VST3_BUNDLE_FX}\*.*"
 SectionEnd
 
 Section "Uninstall"
   Delete "$INSTDIR\${PRODUCT_EXE}"
+  Delete "$INSTDIR\${PRODUCT_EXE_FX}"
   Delete "$INSTDIR\INSTALL.txt"
   Delete "$INSTDIR\Uninstall.exe"
   RMDir /r "$INSTDIR\Documentation"
   RMDir /r "$INSTDIR"
 
   RMDir /r "$COMMONFILES64\VST3\${VST3_BUNDLE}"
+  RMDir /r "$COMMONFILES64\VST3\${VST3_BUNDLE_FX}"
 
   Delete "$SMPROGRAMS\ACNA AUDIO\${PRODUCT_NAME}.lnk"
+  Delete "$SMPROGRAMS\ACNA AUDIO\${PRODUCT_NAME} FX.lnk"
   Delete "$SMPROGRAMS\ACNA AUDIO\Uninstall ${PRODUCT_NAME}.lnk"
   RMDir "$SMPROGRAMS\ACNA AUDIO"
   Delete "$DESKTOP\${PRODUCT_NAME}.lnk"
+  Delete "$DESKTOP\${PRODUCT_NAME} FX.lnk"
 
   DeleteRegKey HKLM "${UNINSTALL_KEY}"
 SectionEnd
