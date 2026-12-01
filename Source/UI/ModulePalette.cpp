@@ -11,7 +11,7 @@ ModulePalette::ModulePalette()
 
 juce::Rectangle<int> ModulePalette::rowBounds (int i) const
 {
-    return { 0, 32 + i * 24, getWidth() - 1, 24 };
+    return { 0, 32 + i * 20, getWidth() - 1, 20 };
 }
 
 int ModulePalette::rowAt (juce::Point<int> p) const
@@ -58,11 +58,11 @@ void ModulePalette::paint (juce::Graphics& g)
     }
 
     g.setColour (theme::line);
-    g.fillRect (8, 32 + kNumNodeTypes * 24 + 6, getWidth() - 16, 1);
+    g.fillRect (8, 32 + kNumNodeTypes * 20 + 6, getWidth() - 16, 1);
     g.setColour (theme::muted);
     g.setFont (theme::font (6.5f));
     g.drawFittedText ("DRAG PORTS TO PATCH\nDEL REMOVES\nRIGHT-CLICK ADDS",
-                      8, 32 + kNumNodeTypes * 24 + 12, getWidth() - 16, 40,
+                      8, 32 + kNumNodeTypes * 20 + 12, getWidth() - 16, 40,
                       juce::Justification::topLeft, 3);
 }
 

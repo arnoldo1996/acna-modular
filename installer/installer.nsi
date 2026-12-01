@@ -6,7 +6,7 @@ Unicode true
 !include "FileFunc.nsh"
 
 !define PRODUCT_NAME          "ACNA MODULAR"
-!define PRODUCT_VERSION       "0.2.0"
+!define PRODUCT_VERSION       "0.3.0"
 !define PRODUCT_PUBLISHER     "ACNA AUDIO"
 !define PRODUCT_WEB_SITE      "https://acna.audio"
 !define PRODUCT_EXE           "ACNA MODULAR.exe"
@@ -22,7 +22,7 @@ RequestExecutionLevel admin
 SetCompressor /SOLID lzma
 SetCompressorDictSize 32
 
-VIProductVersion "0.2.0.0"
+VIProductVersion "0.3.0.0"
 VIAddVersionKey "ProductName"     "${PRODUCT_NAME}"
 VIAddVersionKey "ProductVersion"  "${PRODUCT_VERSION}"
 VIAddVersionKey "CompanyName"     "${PRODUCT_PUBLISHER}"

@@ -92,3 +92,29 @@ ADSR ENV  → VCA CV
 LFO CV    → VCF CUTOFF
 VCA OUT   → OUTPUT IN
 ```
+
+
+---
+
+## ACNA module bank
+
+The palette also includes these ACNA-family modules:
+
+| Node | Ports | Controls | Character |
+|---|---|---|---|
+| **ABYSS** | Pitch, FM in → audio | Morph, Sub, Noise, Level | Wavetable-style morph oscillator with sub and noise |
+| **FRACTURE** | Pitch, FM in → audio | FM Depth, Ratio, Feedback, Level | Two-operator FM oscillator |
+| **MUTANT** | Pitch in → audio | Detune, Sub, Tone, Level | Three detuned saws |
+| **SUBCORE** | Pitch in → audio | Octave, Wave, Level | Sine/triangle/square sub oscillator |
+| **DRIVE** | Audio in → audio | Drive, Tone, Mix | Saturation |
+| **CRUSH** | Audio in → audio | Bits, Downsample, Mix | Bit and sample-rate reduction |
+| **TAPE** | Audio in → audio | Drive, Tone, Wow, Mix | Tape saturation and wow |
+| **CHORUS** | Audio in → audio | Rate, Depth, Mix | Modulated delay chorus |
+| **PHASER** | Audio in → audio | Rate, Depth, Feedback, Mix | Four-stage all-pass phaser |
+| **FLANGER** | Audio in → audio | Rate, Depth, Feedback, Mix | Short modulated delay |
+| **RESONATOR** | Audio in → audio | Tune, Decay, Mix | Three tuned comb resonators |
+| **PARTICLE** | Audio in → audio | Rate, Size, Pitch, Mix | Granular cloud |
+| **COMP** | Audio in → audio | Threshold, Ratio, Makeup | Dynamics compressor |
+
+The VCO remains the straightforward oscillator; ABYSS, FRACTURE, MUTANT and SUBCORE provide the
+ACNA oscillator flavours.

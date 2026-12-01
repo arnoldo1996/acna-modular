@@ -26,6 +26,32 @@ static const NodeSpec specs[] =
     { "DELAY",  "DLY", { { "IN", true } }, { { "OUT", true } }, { "TIME", "FEEDBACK", "MIX" }, 210 },
     { "REVERB", "REV", { { "IN", true } }, { { "OUT", true } }, { "SIZE", "DAMP", "MIX" }, 210 },
     { "OUTPUT", "OUT", { { "IN", true } }, {}, { "LEVEL", "PAN" }, 200 },
+    { "ABYSS", "ABS", { { "PITCH", false }, { "FM", false } }, { { "OUT", true } },
+      { "MORPH", "SUB", "NOISE", "LEVEL" }, 220 },
+    { "FRACTURE", "FRC", { { "PITCH", false }, { "FM", false } }, { { "OUT", true } },
+      { "FM DEPTH", "RATIO", "FEEDBACK", "LEVEL" }, 220 },
+    { "MUTANT", "MUT", { { "PITCH", false } }, { { "OUT", true } },
+      { "DETUNE", "SUB", "TONE", "LEVEL" }, 210 },
+    { "SUBCORE", "SUB", { { "PITCH", false } }, { { "OUT", true } },
+      { "OCTAVE", "WAVE", "LEVEL" }, 200 },
+    { "DRIVE", "DRV", { { "IN", true } }, { { "OUT", true } },
+      { "DRIVE", "TONE", "MIX" }, 200 },
+    { "CRUSH", "CRS", { { "IN", true } }, { { "OUT", true } },
+      { "BITS", "DOWN", "MIX" }, 200 },
+    { "TAPE", "TAP", { { "IN", true } }, { { "OUT", true } },
+      { "DRIVE", "TONE", "WOW", "MIX" }, 210 },
+    { "CHORUS", "CHR", { { "IN", true } }, { { "OUT", true } },
+      { "RATE", "DEPTH", "MIX" }, 200 },
+    { "PHASER", "PHS", { { "IN", true } }, { { "OUT", true } },
+      { "RATE", "DEPTH", "FEEDBACK", "MIX" }, 210 },
+    { "FLANGER", "FLG", { { "IN", true } }, { { "OUT", true } },
+      { "RATE", "DEPTH", "FEEDBACK", "MIX" }, 210 },
+    { "RESONATOR", "RES", { { "IN", true } }, { { "OUT", true } },
+      { "TUNE", "DECAY", "MIX" }, 210 },
+    { "PARTICLE", "PRT", { { "IN", true } }, { { "OUT", true } },
+      { "RATE", "SIZE", "PITCH", "MIX" }, 210 },
+    { "COMP", "CMP", { { "IN", true } }, { { "OUT", true } },
+      { "THRESH", "RATIO", "MAKEUP" }, 200 },
 };
 
 const NodeSpec& nodeSpec (NodeType type)
@@ -45,6 +71,7 @@ bool isDiscreteParam (NodeType type, int paramIndex)
     if (type == NodeType::vco && paramIndex == 0) return true;
     if (type == NodeType::vcf && paramIndex == 0) return true;
     if (type == NodeType::lfo && paramIndex == 1) return true;
+    if (type == NodeType::subcore && paramIndex == 1) return true;
     return false;
 }
 
@@ -53,6 +80,7 @@ int discreteParamCount (NodeType type, int paramIndex)
     if (type == NodeType::vco && paramIndex == 0) return 4;
     if (type == NodeType::vcf && paramIndex == 0) return 3;
     if (type == NodeType::lfo && paramIndex == 1) return 5;
+    if (type == NodeType::subcore && paramIndex == 1) return 3;
     return 0;
 }
 
@@ -76,6 +104,12 @@ juce::String discreteParamName (NodeType type, int paramIndex, float normalised)
         return names[juce::jlimit (0, 4, (int) std::floor (normalised * 5.0f))];
     }
 
+    if (type == NodeType::subcore && paramIndex == 1)
+    {
+        static const char* names[] = { "SINE", "TRI", "SQUARE" };
+        return names[juce::jlimit (0, 2, (int) std::floor (normalised * 3.0f))];
+    }
+
     return {};
 }
 
@@ -96,6 +130,19 @@ std::array<float, kMaxParams> defaultParams (NodeType type)
         case NodeType::delay:  p[0] = 0.35f; p[1] = 0.35f; p[2] = 0.25f; break;
         case NodeType::reverb: p[0] = 0.50f; p[1] = 0.50f; p[2] = 0.30f; break;
         case NodeType::output: p[0] = 0.80f; p[1] = 0.50f; break;
+        case NodeType::abyss:    p[0] = 0.30f; p[1] = 0.20f; p[2] = 0.10f; p[3] = 0.80f; break;
+        case NodeType::fracture: p[0] = 0.30f; p[1] = 0.20f; p[2] = 0.20f; p[3] = 0.80f; break;
+        case NodeType::mutant:   p[0] = 0.40f; p[1] = 0.30f; p[2] = 0.60f; p[3] = 0.70f; break;
+        case NodeType::subcore:  p[0] = 0.50f; p[1] = 0.10f; p[2] = 0.70f; break;
+        case NodeType::drive:    p[0] = 0.30f; p[1] = 0.60f; p[2] = 1.00f; break;
+        case NodeType::crush:    p[0] = 0.30f; p[1] = 0.30f; p[2] = 1.00f; break;
+        case NodeType::tape:     p[0] = 0.40f; p[1] = 0.50f; p[2] = 0.30f; p[3] = 1.00f; break;
+        case NodeType::chorus:   p[0] = 0.40f; p[1] = 0.50f; p[2] = 0.40f; break;
+        case NodeType::phaser:   p[0] = 0.30f; p[1] = 0.50f; p[2] = 0.30f; p[3] = 0.50f; break;
+        case NodeType::flanger:  p[0] = 0.30f; p[1] = 0.50f; p[2] = 0.30f; p[3] = 0.40f; break;
+        case NodeType::resonator:p[0] = 0.50f; p[1] = 0.40f; p[2] = 0.40f; break;
+        case NodeType::particle: p[0] = 0.40f; p[1] = 0.40f; p[2] = 0.50f; p[3] = 0.40f; break;
+        case NodeType::comp:     p[0] = 0.55f; p[1] = 0.40f; p[2] = 0.50f; break;
     }
     return p;
 }
@@ -453,18 +500,44 @@ static Patch makeDrone()
     return p;
 }
 
-int numFactoryPatches() { return 4; }
+static Patch makeFxRack()
+{
+    Patch p;
+    const int key = p.addNode (NodeType::key, 20, 40);
+    const int vco = p.addNode (NodeType::vco, 230, 40);
+    const int drive = p.addNode (NodeType::drive, 470, 40);
+    const int chorus = p.addNode (NodeType::chorus, 700, 40);
+    const int tape = p.addNode (NodeType::tape, 930, 40);
+    const int vca = p.addNode (NodeType::vca, 930, 280);
+    const int env = p.addNode (NodeType::adsr, 230, 280);
+    const int delay = p.addNode (NodeType::delay, 700, 280);
+    const int out = p.addNode (NodeType::output, 470, 280);
+
+    wire (p, key, 0, vco, 0);
+    wire (p, key, 1, env, 0);
+    wire (p, vco, 0, drive, 0);
+    wire (p, drive, 0, chorus, 0);
+    wire (p, chorus, 0, tape, 0);
+    wire (p, tape, 0, vca, 0);
+    wire (p, env, 0, vca, 1);
+    wire (p, vca, 0, delay, 0);
+    wire (p, delay, 0, out, 0);
+    p.rebuildOrder();
+    return p;
+}
+
+int numFactoryPatches() { return 5; }
 
 juce::String factoryPatchName (int index)
 {
-    static const char* names[] = { "Init Patch", "Classic Lead", "Percussion", "Drone" };
-    return names[juce::jlimit (0, 3, index)];
+    static const char* names[] = { "Init Patch", "Classic Lead", "Percussion", "Drone", "FX Rack" };
+    return names[juce::jlimit (0, 4, index)];
 }
 
 juce::String factoryPatchCategory (int index)
 {
-    static const char* cats[] = { "Init", "Lead", "Perc", "Drone" };
-    return cats[juce::jlimit (0, 3, index)];
+    static const char* cats[] = { "Init", "Lead", "Perc", "Drone", "FX" };
+    return cats[juce::jlimit (0, 4, index)];
 }
 
 Patch makeFactoryPatch (int index)
@@ -474,6 +547,7 @@ Patch makeFactoryPatch (int index)
         case 1: return makeClassicLead();
         case 2: return makePercussion();
         case 3: return makeDrone();
+        case 4: return makeFxRack();
         default: return makeInitPatch();
     }
 }

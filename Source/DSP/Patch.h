@@ -20,10 +20,23 @@ enum class NodeType
     mix4,
     delay,
     reverb,
-    output
+    output,
+    abyss,
+    fracture,
+    mutant,
+    subcore,
+    drive,
+    crush,
+    tape,
+    chorus,
+    phaser,
+    flanger,
+    resonator,
+    particle,
+    comp
 };
 
-constexpr int kNumNodeTypes = 12;
+constexpr int kNumNodeTypes = 25;
 constexpr int kMaxParams = 8;
 
 struct PortSpec

@@ -54,7 +54,7 @@ struct SVF
 struct NodeState
 {
     int type = -1;
-    double phase = 0.0;
+    double phase = 0.0, phase2 = 0.0, phase3 = 0.0;
     float lastFm = 0.0f;
     bool gatePrev = false;
     float lp = 0.0f;
@@ -68,12 +68,30 @@ struct NodeState
     int revIdx[4] {};
     float revLpL[4] {}, revLpR[4] {};
 
+    std::vector<float> resL[3], resR[3];
+    int resIdx[3] {};
+    float resLpL[3] {}, resLpR[3] {};
+
+    float lp2 = 0.0f;
+    float wowPhase = 0.0f;
+    float apL[4] {}, apR[4] {};
+
+    struct Grain
+    {
+        bool active = false;
+        double pos = 0.0, inc = 1.0;
+        int age = 0, length = 0;
+        float pan = 0.0f;
+    };
+    Grain grains[6];
+    double spawnClock = 0.0;
+
     void configure (int newType, double sr)
     {
         if (type == newType) return;
 
         type = newType;
-        phase = 0.0;
+        phase = phase2 = phase3 = 0.0;
         lastFm = 0.0f;
         gatePrev = false;
         lp = 0.0f;
@@ -92,9 +110,29 @@ struct NodeState
             revLpL[i] = revLpR[i] = 0.0f;
         }
 
-        if (newType == (int) NodeType::delay)
+        for (int i = 0; i < 3; ++i)
+        {
+            resL[i].clear();
+            resR[i].clear();
+            resIdx[i] = 0;
+            resLpL[i] = resLpR[i] = 0.0f;
+        }
+
+        lp2 = 0.0f;
+        wowPhase = 0.0f;
+        for (int i = 0; i < 4; ++i) { apL[i] = apR[i] = 0.0f; }
+        for (auto& g : grains) g = {};
+        spawnClock = 0.0;
+
+        if (newType == (int) NodeType::delay || newType == (int) NodeType::particle)
         {
             const int n = juce::jmax (1024, (int) (sr * 1.6));
+            bufL.assign ((size_t) n, 0.0f);
+            bufR.assign ((size_t) n, 0.0f);
+        }
+        else if (newType == (int) NodeType::chorus || newType == (int) NodeType::flanger)
+        {
+            const int n = juce::jmax (512, (int) (sr * 0.10));
             bufL.assign ((size_t) n, 0.0f);
             bufR.assign ((size_t) n, 0.0f);
         }
@@ -107,11 +145,20 @@ struct NodeState
                 revR[i].assign ((size_t) n, 0.0f);
             }
         }
+        else if (newType == (int) NodeType::resonator)
+        {
+            const int n = juce::jmax (128, (int) (sr * 0.06));
+            for (int i = 0; i < 3; ++i)
+            {
+                resL[i].assign ((size_t) n, 0.0f);
+                resR[i].assign ((size_t) n, 0.0f);
+            }
+        }
     }
 
     void reset()
     {
-        phase = 0.0;
+        phase = phase2 = phase3 = 0.0;
         lastFm = 0.0f;
         gatePrev = false;
         lp = 0.0f;
@@ -126,7 +173,19 @@ struct NodeState
             std::fill (revR[i].begin(), revR[i].end(), 0.0f);
             revIdx[i] = 0;
             revLpL[i] = revLpR[i] = 0.0f;
+            apL[i] = apR[i] = 0.0f;
         }
+        for (int i = 0; i < 3; ++i)
+        {
+            std::fill (resL[i].begin(), resL[i].end(), 0.0f);
+            std::fill (resR[i].begin(), resR[i].end(), 0.0f);
+            resIdx[i] = 0;
+            resLpL[i] = resLpR[i] = 0.0f;
+        }
+        lp2 = 0.0f;
+        wowPhase = 0.0f;
+        for (auto& g : grains) g = {};
+        spawnClock = 0.0;
     }
 };
 
@@ -368,6 +427,230 @@ struct Engine::Impl
                 }
                 wet *= 0.25f;
                 out[0] = in[0] * (1.0f - mix) + wet * mix;
+                break;
+            }
+
+            case NodeType::abyss:
+            {
+                const double freq = 261.625565 * std::pow (2.0, in[0] + in[1] * 0.05);
+                const double dt = juce::jlimit (0.0, 0.49, freq / sr);
+                s.phase += dt; if (s.phase >= 1.0) s.phase -= 1.0;
+                s.phase2 += dt * 0.5; if (s.phase2 >= 1.0) s.phase2 -= 1.0;
+
+                const float saw = (float) (2.0 * s.phase - 1.0) - polyBlep (s.phase, dt);
+                const float square = (s.phase < 0.5 ? 1.0f : -1.0f) + polyBlep (s.phase, dt)
+                    - polyBlep (std::fmod (s.phase + 0.5, 1.0), dt);
+                const float sine = (float) std::sin (s.phase * juce::MathConstants<double>::twoPi);
+                const float sub = (float) (2.0 * s.phase2 - 1.0) - polyBlep (s.phase2, dt * 0.5);
+                const float noise = juce::Random::getSystemRandom().nextFloat() * 2.0f - 1.0f;
+
+                float base = p[0] < 0.5f ? sine + (saw - sine) * (p[0] * 2.0f)
+                                         : saw + (square - saw) * ((p[0] - 0.5f) * 2.0f);
+                out[0] = (base * (1.0f - 0.3f * p[1]) + sub * 0.4f * p[1]
+                          + noise * 0.12f * p[2]) * p[3];
+                break;
+            }
+
+            case NodeType::fracture:
+            {
+                const double freq = 261.625565 * std::pow (2.0, in[0]);
+                const double dt = juce::jlimit (0.0, 0.49, freq / sr);
+                s.phase += dt; if (s.phase >= 1.0) s.phase -= 1.0;
+                s.phase2 += dt * (0.5 + p[1] * 7.5); if (s.phase2 >= 1.0) s.phase2 -= 1.0;
+
+                const float fm = (float) std::sin (s.phase2 * juce::MathConstants<double>::twoPi
+                                                   + s.lastFm * p[2] * 5.0f);
+                s.lastFm = fm;
+                out[0] = (float) std::sin (s.phase * juce::MathConstants<double>::twoPi
+                                           + p[0] * 7.0f * fm) * p[3];
+                break;
+            }
+
+            case NodeType::mutant:
+            {
+                const double freq = 261.625565 * std::pow (2.0, in[0]);
+                const double detune = p[0] * 0.6;
+                const double f2 = freq * std::pow (2.0, detune / 12.0);
+                const double f3 = freq * std::pow (2.0, -detune / 12.0);
+                const double d1 = juce::jlimit (0.0, 0.49, freq / sr);
+                const double d2 = juce::jlimit (0.0, 0.49, f2 / sr);
+                const double d3 = juce::jlimit (0.0, 0.49, f3 / sr);
+                s.phase += d1; if (s.phase >= 1.0) s.phase -= 1.0;
+                s.phase2 += d2; if (s.phase2 >= 1.0) s.phase2 -= 1.0;
+                s.phase3 += d3; if (s.phase3 >= 1.0) s.phase3 -= 1.0;
+
+                const float s1 = (float) (2.0 * s.phase - 1.0) - polyBlep (s.phase, d1);
+                const float s2 = (float) (2.0 * s.phase2 - 1.0) - polyBlep (s.phase2, d2);
+                const float s3 = (float) (2.0 * s.phase3 - 1.0) - polyBlep (s.phase3, d3);
+                float v = (s1 + s2 + s3) * 0.33f;
+                v = v * (1.0f - 0.4f * p[1]) + s1 * 0.5f * p[1];
+                s.lp2 += (v - s.lp2) * (0.04f + p[2] * 0.4f);
+                out[0] = s.lp2 * p[3];
+                break;
+            }
+
+            case NodeType::subcore:
+            {
+                const double octave = (p[0] * 2.0f - 1.0f) * 2.0f;
+                const double freq = 261.625565 * std::pow (2.0, in[0] + octave);
+                const double dt = juce::jlimit (0.0, 0.49, freq / sr);
+                s.phase += dt; if (s.phase >= 1.0) s.phase -= 1.0;
+                const int wave = juce::jlimit (0, 2, (int) std::floor (p[1] * 3.0f));
+                float v = wave == 0 ? (float) std::sin (s.phase * juce::MathConstants<double>::twoPi)
+                        : wave == 1 ? (float) (1.0 - 4.0 * std::abs (s.phase - 0.5))
+                        : (s.phase < 0.5 ? 1.0f : -1.0f);
+                out[0] = v * p[2];
+                break;
+            }
+
+            case NodeType::drive:
+            {
+                const float dry = in[0];
+                const float x = std::tanh (in[0] * (1.0f + p[0] * 14.0f));
+                s.lp2 += (x - s.lp2) * (0.02f + p[1] * 0.55f);
+                out[0] = dry * (1.0f - p[2]) + s.lp2 * p[2];
+                break;
+            }
+
+            case NodeType::crush:
+            {
+                const float bits = juce::jmax (2.0f, 16.0f - p[0] * 14.0f);
+                const float step = std::pow (2.0f, -bits);
+                s.spawnClock += p[1] * 0.95;
+                if (s.spawnClock >= 1.0)
+                {
+                    s.spawnClock -= 1.0;
+                    s.wowPhase = step * std::floor (in[0] / step);
+                }
+                out[0] = in[0] * (1.0f - p[2]) + s.wowPhase * p[2];
+                break;
+            }
+
+            case NodeType::tape:
+            {
+                s.wowPhase += 0.7f / (float) sr;
+                const float x = std::tanh (in[0] * (1.0f + p[0] * 10.0f));
+                s.lp2 += (x - s.lp2) * (0.03f + p[1] * 0.5f);
+                const float wow = 1.0f + p[2] * 0.03f
+                    * (float) std::sin (s.wowPhase * juce::MathConstants<double>::twoPi);
+                out[0] = in[0] * (1.0f - p[3]) + s.lp2 * wow * p[3];
+                break;
+            }
+
+            case NodeType::chorus:
+            {
+                const float rate = expMap (p[0], 0.05f, 8.0f);
+                s.phase += rate / sr; if (s.phase >= 1.0) s.phase -= 1.0;
+                const float lfo = (float) std::sin (s.phase * juce::MathConstants<double>::twoPi);
+                const double delay = (0.012 + 0.008 * p[1] * lfo) * sr;
+                const float wet = readDelay (s.bufL, s.write, delay);
+                if (! s.bufL.empty()) s.bufL[(size_t) s.write] = in[0];
+                if (! s.bufR.empty()) s.bufR[(size_t) s.write] = in[0];
+                if (! s.bufL.empty()) s.write = (s.write + 1) % (int) s.bufL.size();
+                out[0] = in[0] * (1.0f - p[2]) + wet * p[2];
+                break;
+            }
+
+            case NodeType::phaser:
+            {
+                const float rate = expMap (p[0], 0.05f, 8.0f);
+                s.phase += rate / sr; if (s.phase >= 1.0) s.phase -= 1.0;
+                const float lfo = (float) std::sin (s.phase * juce::MathConstants<double>::twoPi);
+                const float coeff = 0.2f + 0.6f * p[1] * (0.5f + 0.5f * lfo);
+                float x = in[0] + s.lastFm * p[2] * 0.7f;
+                for (int i = 0; i < 4; ++i)
+                {
+                    const float y = -coeff * x + s.apL[i];
+                    s.apL[i] = x + coeff * y;
+                    x = y;
+                }
+                s.lastFm = x;
+                out[0] = in[0] * (1.0f - p[3]) + x * p[3];
+                break;
+            }
+
+            case NodeType::flanger:
+            {
+                const float rate = expMap (p[0], 0.05f, 8.0f);
+                s.phase += rate / sr; if (s.phase >= 1.0) s.phase -= 1.0;
+                const float lfo = (float) std::sin (s.phase * juce::MathConstants<double>::twoPi);
+                const double delay = (0.0015 + 0.004 * p[1] * (0.5f + 0.5f * lfo)) * sr;
+                const float wet = readDelay (s.bufL, s.write, delay);
+                if (! s.bufL.empty()) s.bufL[(size_t) s.write] = in[0] + wet * p[2] * 0.9f;
+                if (! s.bufR.empty()) s.bufR[(size_t) s.write] = in[0] + wet * p[2] * 0.9f;
+                if (! s.bufL.empty()) s.write = (s.write + 1) % (int) s.bufL.size();
+                out[0] = in[0] * (1.0f - p[3]) + wet * p[3];
+                break;
+            }
+
+            case NodeType::resonator:
+            {
+                const float tune = 0.5f + p[0] * 1.5f;
+                const float fb = 0.45f + p[1] * 0.5f;
+                static const float roots[3] = { 110.0f, 164.81f, 220.0f };
+                float wet = 0.0f;
+                for (int i = 0; i < 3; ++i)
+                {
+                    const int d = (int) (sr / (roots[i] * tune));
+                    wet += comb (s.resL[i], s.resIdx[i], d, fb, 0.6f, s.resLpL[i], in[0]);
+                }
+                wet *= 0.33f;
+                out[0] = in[0] * (1.0f - p[2]) + wet * p[2];
+                break;
+            }
+
+            case NodeType::particle:
+            {
+                if (s.bufL.empty()) break;
+                const int size = (int) s.bufL.size();
+                s.bufL[(size_t) s.write] = in[0];
+                s.bufR[(size_t) s.write] = in[0];
+                s.write = (s.write + 1) % size;
+
+                const float rate = 1.0f + p[0] * 30.0f;
+                const double pitch = std::pow (2.0, (p[2] * 2.0f - 1.0f));
+                s.spawnClock -= 1.0 / sr;
+                if (s.spawnClock <= 0.0)
+                {
+                    s.spawnClock = 1.0 / rate;
+                    for (auto& g : s.grains)
+                    {
+                        if (g.active) continue;
+                        g.active = true;
+                        g.pos = juce::Random::getSystemRandom().nextDouble() * (double) size;
+                        g.inc = pitch;
+                        g.age = 0;
+                        g.length = (int) ((0.03 + 0.16 * p[1]) * sr);
+                        break;
+                    }
+                }
+
+                float wet = 0.0f;
+                for (auto& g : s.grains)
+                {
+                    if (! g.active) continue;
+                    const int i0 = (int) g.pos % size;
+                    const float w = 0.5f - 0.5f * std::cos (juce::MathConstants<float>::twoPi
+                        * (float) g.age / (float) juce::jmax (1, g.length));
+                    wet += s.bufL[(size_t) i0] * w;
+                    g.pos += g.inc;
+                    if (g.pos >= (double) size) g.pos -= (double) size;
+                    if (++g.age >= g.length) g.active = false;
+                }
+                wet *= 0.25f;
+                out[0] = in[0] * (1.0f - p[3]) + wet * p[3];
+                break;
+            }
+
+            case NodeType::comp:
+            {
+                const float threshold = -60.0f + p[0] * 60.0f;
+                const float envDb = juce::Decibels::gainToDecibels (juce::jmax (1.0e-5f, std::abs (in[0])));
+                const float over = juce::jmax (0.0f, envDb - threshold);
+                const float ratio = 1.0f + p[1] * 19.0f;
+                const float reduce = over * (1.0f - 1.0f / ratio);
+                const float makeup = p[2] * 24.0f - 12.0f;
+                out[0] = in[0] * juce::Decibels::decibelsToGain (-reduce + makeup);
                 break;
             }
 

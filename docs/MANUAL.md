@@ -2,7 +2,7 @@
 
 **A node-and-cable modular synth.**
 
-Version 0.2.0 · VST3 + Standalone · Windows x64
+Version 0.3.0 · VST3 + Standalone · Windows x64
 
 ---
 
@@ -71,6 +71,15 @@ blue is CV, green is gate. A cable that creates a loop or joins the wrong signal
 | **DELAY** | 30 ms–1.2 s delay |
 | **REVERB** | Four-line reverb |
 | **OUTPUT** | Level and pan; only this node reaches the speakers |
+| **ABYSS** | Morphing wavetable-style oscillator |
+| **FRACTURE** | Two-operator FM oscillator |
+| **MUTANT** | Three-saw stack |
+| **SUBCORE** | Sub oscillator |
+| **DRIVE / CRUSH / TAPE** | Saturation, bitcrush, tape colour |
+| **CHORUS / PHASER / FLANGER** | Modulation effects |
+| **RESONATOR** | Tuned comb bank |
+| **PARTICLE** | Granular cloud |
+| **COMP** | Compressor |
 
 Detailed parameters are in `docs/02-modules.md`.
 
@@ -97,7 +106,7 @@ voice. Add DELAY before OUTPUT for space.
 
 ## 6. Patches
 
-- **Factory:** Init Patch, Classic Lead, Percussion, Drone.
+- **Factory:** Init Patch, Classic Lead, Percussion, Drone, FX Rack.
 - **User:** `SAVE` writes a `.acnamod` file; `LOAD` opens one.
 - The host project stores the whole graph and the master level.
 

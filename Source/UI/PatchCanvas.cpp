@@ -204,6 +204,35 @@ juce::String PatchCanvas::formatParam (NodeType type, int param, float v) const
                 return pan == 0 ? juce::String ("C") : juce::String (std::abs (pan)) + (pan < 0 ? "L" : "R");
             }
             return pct();
+
+        case NodeType::abyss:
+        case NodeType::drive:
+        case NodeType::crush:
+        case NodeType::tape:
+        case NodeType::chorus:
+        case NodeType::phaser:
+        case NodeType::flanger:
+        case NodeType::resonator:
+        case NodeType::comp:
+            return pct();
+
+        case NodeType::fracture:
+            if (param == 1) return juce::String (0.5f + v * 7.5f, 2) + "x";
+            return pct();
+
+        case NodeType::mutant:
+            if (param == 0) return juce::String (v * 0.6f, 2) + "st";
+            return pct();
+
+        case NodeType::subcore:
+            if (param == 0) return juce::String ((v * 2.0f - 1.0f) * 2.0f, 1) + "oct";
+            if (param == 1) return discreteParamName (type, 1, v);
+            return pct();
+
+        case NodeType::particle:
+            if (param == 0) return juce::String (1.0f + v * 30.0f, 0) + "/s";
+            if (param == 2) return juce::String ((v * 2.0f - 1.0f) * 12.0f, 1) + "st";
+            return pct();
     }
 
     return pct();

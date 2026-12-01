@@ -3,7 +3,7 @@
 **A true node-and-cable modular synth.**
 
 Place modules, drag cables between ports, and build the signal path yourself.
-`v0.2.0` · VST3 + Standalone · Windows x64 · JUCE 8 / C++20
+`v0.3.0` · VST3 + Standalone · Windows x64 · JUCE 8 / C++20
 
 ![ACNA MODULAR node canvas](docs/images/main.png)
 
@@ -48,6 +48,19 @@ An output can fan out to many inputs; each input takes one cable. Cycles are rej
 | **DELAY** | Audio in → audio out | Time, Feedback, Mix | 30 ms–1.2 s delay |
 | **REVERB** | Audio in → audio out | Size, Damp, Mix | Four-line FDN reverb |
 | **OUTPUT** | Audio in | Level, Pan | Stereo output |
+| **ABYSS** | Pitch, FM in → audio out | Morph, Sub, Noise, Level | Wavetable-style morph oscillator with sub and noise |
+| **FRACTURE** | Pitch, FM in → audio out | FM Depth, Ratio, Feedback, Level | Two-operator FM oscillator |
+| **MUTANT** | Pitch in → audio out | Detune, Sub, Tone, Level | Three-detune saw stack |
+| **SUBCORE** | Pitch in → audio out | Octave, Wave, Level | Sub oscillator with sine/triangle/square |
+| **DRIVE** | Audio in → audio out | Drive, Tone, Mix | Saturation stage |
+| **CRUSH** | Audio in → audio out | Bits, Downsample, Mix | Bit and sample-rate reduction |
+| **TAPE** | Audio in → audio out | Drive, Tone, Wow, Mix | Tape saturation and wow |
+| **CHORUS** | Audio in → audio out | Rate, Depth, Mix | Modulated delay chorus |
+| **PHASER** | Audio in → audio out | Rate, Depth, Feedback, Mix | Four-stage all-pass phaser |
+| **FLANGER** | Audio in → audio out | Rate, Depth, Feedback, Mix | Short modulated delay |
+| **RESONATOR** | Audio in → audio out | Tune, Decay, Mix | Three tuned comb resonators |
+| **PARTICLE** | Audio in → audio out | Rate, Size, Pitch, Mix | Granular cloud |
+| **COMP** | Audio in → audio out | Threshold, Ratio, Makeup | Dynamics compressor |
 
 ---
 
@@ -58,10 +71,12 @@ An output can fan out to many inputs; each input takes one cable. Cycles are rej
 - **Move:** drag a node by its header or empty body.
 - **Edit:** drag a parameter bar; click a waveform/mode box to cycle it.
 - **Remove:** select a node or cable and press Delete; right-click also works.
-- **Presets:** four factory patches plus user `.acnamod` files in
+- **Presets:** five factory patches plus user `.acnamod` files in
   `Documents\ACNA MODULAR\Patches`.
 
 ![Classic Lead patch](docs/images/classic.png)
+
+![FX Rack patch](docs/images/fx-rack.png)
 
 ---
 
@@ -78,7 +93,7 @@ and ultramarine CV cables. No gradients, glow, glass or rounded cards.
 Run the installer:
 
 ```
-dist\ACNA_MODULAR_0.2.0_Setup.exe
+dist\ACNA_MODULAR_0.3.0_Setup.exe
 ```
 
 | What | Where |
@@ -87,7 +102,7 @@ dist\ACNA_MODULAR_0.2.0_Setup.exe
 | Standalone | `C:\Program Files\ACNA AUDIO\ACNA MODULAR\` |
 | Patches | `Documents\ACNA MODULAR\Patches` |
 
-Portable ZIP: `dist\ACNA_MODULAR_0.2.0_Windows_x64.zip`.
+Portable ZIP: `dist\ACNA_MODULAR_0.3.0_Windows_x64.zip`.
 
 ---
 
@@ -103,8 +118,8 @@ local `JUCE/` tree is absent.
 
 | Artefact | Path |
 |---|---|
-| Installer | `dist\ACNA_MODULAR_0.2.0_Setup.exe` |
-| Portable ZIP | `dist\ACNA_MODULAR_0.2.0_Windows_x64.zip` |
+| Installer | `dist\ACNA_MODULAR_0.3.0_Setup.exe` |
+| Portable ZIP | `dist\ACNA_MODULAR_0.3.0_Windows_x64.zip` |
 | VST3 | `dist\ACNA MODULAR.vst3` |
 | Standalone | `dist\ACNA MODULAR.exe` |
 
@@ -116,7 +131,7 @@ local `JUCE/` tree is absent.
 build\ACNA_MODULAR_TESTS_artefacts\Release\ACNA_MODULAR_TESTS.exe
 ```
 
-The suite renders all four factory patches, a chain containing every node type, checks for
+The suite renders all five factory patches, a chain containing every node type, checks for
 non-finite output, verifies cycle rejection and round-trips the graph state.
 
 ---
@@ -134,6 +149,6 @@ non-finite output, verifies cycle rejection and round-trips the graph state.
 
 ## Status
 
-**0.2.0** is a working monophonic node modular. The graph, patching, presets, editor, installer and
+**0.3.0** is a working monophonic node modular with 25 modules. The graph, patching, presets, editor, installer and
 standalone build are complete. Planned: polyphony, host-synced LFOs, per-node preset files,
 MIDI learn, MPE and a macOS build.

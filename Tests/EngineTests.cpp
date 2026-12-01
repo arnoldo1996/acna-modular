@@ -95,6 +95,50 @@ int main()
         std::cout << "  [ok] full node chain peak " << fxPeak << "\n";
     }
 
+    // ACNA module bank: every new oscillator and effect in one chain
+    Patch bank;
+    const int a = bank.addNode (NodeType::abyss, 20, 20);
+    const int f = bank.addNode (NodeType::fracture, 20, 200);
+    const int m = bank.addNode (NodeType::mutant, 20, 380);
+    const int sc = bank.addNode (NodeType::subcore, 20, 560);
+    const int bm = bank.addNode (NodeType::mix4, 250, 200);
+    const int dr = bank.addNode (NodeType::drive, 480, 40);
+    const int cr = bank.addNode (NodeType::crush, 480, 220);
+    const int tp = bank.addNode (NodeType::tape, 480, 400);
+    const int cho = bank.addNode (NodeType::chorus, 710, 40);
+    const int pha = bank.addNode (NodeType::phaser, 710, 220);
+    const int fla = bank.addNode (NodeType::flanger, 710, 400);
+    const int res = bank.addNode (NodeType::resonator, 940, 40);
+    const int par = bank.addNode (NodeType::particle, 940, 220);
+    const int cmp = bank.addNode (NodeType::comp, 940, 400);
+    const int out2 = bank.addNode (NodeType::output, 1170, 220);
+
+    bank.connect (a, 0, bm, 0);
+    bank.connect (f, 0, bm, 1);
+    bank.connect (m, 0, bm, 2);
+    bank.connect (sc, 0, bm, 3);
+    bank.connect (bm, 0, dr, 0);
+    bank.connect (dr, 0, cr, 0);
+    bank.connect (cr, 0, tp, 0);
+    bank.connect (tp, 0, cho, 0);
+    bank.connect (cho, 0, pha, 0);
+    bank.connect (pha, 0, fla, 0);
+    bank.connect (fla, 0, res, 0);
+    bank.connect (res, 0, par, 0);
+    bank.connect (par, 0, cmp, 0);
+    bank.connect (cmp, 0, out2, 0);
+
+    const float bankPeak = runPatch (engine, bank, 20, true);
+    if (bankPeak < 1.0e-4f)
+    {
+        std::cout << "  [fail] ACNA module bank peak " << bankPeak << "\n";
+        ok = false;
+    }
+    else
+    {
+        std::cout << "  [ok] ACNA module bank peak " << bankPeak << "\n";
+    }
+
     // Cycle rejection
     Patch cycle = makeInitPatch();
     const auto* vcfNode = cycle.findNode (cycle.nodes[2].id);
