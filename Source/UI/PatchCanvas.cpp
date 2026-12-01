@@ -1,5 +1,6 @@
 #include "UI/PatchCanvas.h"
 #include "UI/Theme.h"
+#include <juce_audio_formats/juce_audio_formats.h>
 
 namespace acna::modular
 {
@@ -14,6 +15,19 @@ static juce::Colour portColour (const PortSpec& p)
     if (p.audio) return theme::audio;
     if (juce::String (p.name) == "GATE") return theme::gate;
     return theme::cv;
+}
+
+static bool portsMatch (const Patch& patch, int a, int ap, bool aOut, int b, int bp, bool bOut)
+{
+    const auto* na = patch.findNode (a);
+    const auto* nb = patch.findNode (b);
+    if (na == nullptr || nb == nullptr) return false;
+    const auto& sa = nodeSpec (na->type);
+    const auto& sb = nodeSpec (nb->type);
+    const auto& pa = aOut ? sa.outputs : sa.inputs;
+    const auto& pb = bOut ? sb.outputs : sb.inputs;
+    if (ap < 0 || ap >= (int) pa.size() || bp < 0 || bp >= (int) pb.size()) return false;
+    return pa[(size_t) ap].audio == pb[(size_t) bp].audio;
 }
 
 static void drawClusterGlyph (juce::Graphics& g, juce::Point<float> c, NodeCluster cluster)
@@ -69,11 +83,81 @@ void PatchCanvas::setPatch (Patch p)
     repaint();
 }
 
+int PatchCanvas::visualHeight (NodeType type) const
+{
+    switch (type)
+    {
+        case NodeType::adsr:
+        case NodeType::sampler: return 58;
+        case NodeType::lfo: return 34;
+        case NodeType::vco:
+        case NodeType::abyss:
+        case NodeType::fracture:
+        case NodeType::mutant:
+        case NodeType::subcore: return 30;
+        case NodeType::vcf:
+        case NodeType::hydra: return 36;
+        default: return 0;
+    }
+}
+
+juce::Rectangle<float> PatchCanvas::visualRect (const PatchNode& n) const
+{
+    const auto r = nodeRect (n);
+    const auto& spec = nodeSpec (n.type);
+    const int maxPorts = juce::jmax ((int) spec.inputs.size(), (int) spec.outputs.size());
+    return { r.getX() + 8.0f, r.getY() + 30.0f + maxPorts * 16.0f + 4.0f,
+             r.getWidth() - 16.0f, (float) visualHeight (n.type) };
+}
+
+juce::Rectangle<float> PatchCanvas::sampleButtonRect (const PatchNode& n) const
+{
+    auto v = visualRect (n);
+    return { v.getRight() - 46.0f, v.getBottom() - 14.0f, 44.0f, 13.0f };
+}
+
+std::vector<float> PatchCanvas::getPeaks (const juce::String& path)
+{
+    if (path.isEmpty()) return {};
+    auto it = sampleCache.find (path);
+    if (it != sampleCache.end()) return it->second;
+
+    std::vector<float> peaks;
+    juce::AudioFormatManager formats;
+    formats.registerBasicFormats();
+    auto file = juce::File (path);
+    if (file.existsAsFile())
+    {
+        if (auto reader = std::unique_ptr<juce::AudioFormatReader> (formats.createReaderFor (file)))
+        {
+            const int n = (int) reader->lengthInSamples;
+            juce::AudioBuffer<float> buffer ((int) juce::jmax (1u, reader->numChannels), juce::jmax (1, n));
+            reader->read (&buffer, 0, n, 0, true, true);
+            const int buckets = 160;
+            peaks.resize ((size_t) buckets, 0.0f);
+            for (int i = 0; i < buckets; ++i)
+            {
+                const int a = (int) ((double) i / buckets * n);
+                const int b = (int) ((double) (i + 1) / buckets * n);
+                float peak = 0.0f;
+                for (int j = a; j < b; ++j)
+                    for (int c = 0; c < buffer.getNumChannels(); ++c)
+                        peak = juce::jmax (peak, std::abs (buffer.getSample (c, j)));
+                peaks[(size_t) i] = peak;
+            }
+        }
+    }
+
+    sampleCache[path] = peaks;
+    return peaks;
+}
+
 juce::Rectangle<float> PatchCanvas::nodeRect (const PatchNode& n) const
 {
     const auto& spec = nodeSpec (n.type);
     const int maxPorts = juce::jmax ((int) spec.inputs.size(), (int) spec.outputs.size());
-    const float h = 30.0f + maxPorts * 16.0f + spec.params.size() * 19.0f + 8.0f;
+    const float h = 30.0f + maxPorts * 16.0f + spec.params.size() * 19.0f
+                    + visualHeight (n.type) + 8.0f;
     return { n.x, n.y, (float) spec.width, h };
 }
 
@@ -117,7 +201,7 @@ int PatchCanvas::controlAt (juce::Point<float> p, int& nodeId, int& param,
         const auto& n = patch.nodes[(size_t) i];
         const auto& spec = nodeSpec (n.type);
         const int maxPorts = juce::jmax ((int) spec.inputs.size(), (int) spec.outputs.size());
-        const float y0 = n.y + 30.0f + maxPorts * 16.0f + 6.0f;
+        const float y0 = n.y + 30.0f + maxPorts * 16.0f + visualHeight (n.type) + 6.0f;
 
         for (int k = 0; k < (int) spec.params.size(); ++k)
         {
@@ -408,8 +492,166 @@ void PatchCanvas::drawNode (juce::Graphics& g, const PatchNode& n, bool isSelect
                     juce::Justification::centredRight, false);
     }
 
+    // inline visual display
+    const auto vis = visualRect (n);
+    if (! vis.isEmpty())
+    {
+        g.setColour (theme::paper);
+        g.fillRect (vis);
+        g.setColour (theme::line);
+        g.drawRect (vis, 1.0f);
+
+        if (n.type == NodeType::adsr)
+        {
+            const auto accent = theme::clusterColour ((int) NodeCluster::mod);
+            const float aW = vis.getWidth() * (0.08f + n.params[0] * 0.22f);
+            const float dW = vis.getWidth() * (0.08f + n.params[1] * 0.18f);
+            const float rW = vis.getWidth() * (0.08f + n.params[3] * 0.18f);
+            const float sY = vis.getBottom() - (vis.getHeight() - 8.0f) * n.params[2];
+
+            juce::Path env;
+            env.startNewSubPath (vis.getX() + 2.0f, vis.getBottom() - 2.0f);
+            env.lineTo (vis.getX() + 2.0f + aW, vis.getY() + 3.0f);
+            env.lineTo (vis.getX() + 2.0f + aW + dW, sY);
+            env.lineTo (vis.getRight() - rW, sY);
+            env.lineTo (vis.getRight() - 2.0f, vis.getBottom() - 2.0f);
+            g.setColour (accent.withAlpha (0.35f));
+            g.strokePath (env, juce::PathStrokeType (3.0f));
+            g.setColour (accent);
+            g.strokePath (env, juce::PathStrokeType (1.4f));
+
+            auto handle = [&g, &accent] (juce::Point<float> pt)
+            {
+                g.setColour (theme::paper);
+                g.fillEllipse (pt.x - 3.0f, pt.y - 3.0f, 6.0f, 6.0f);
+                g.setColour (accent);
+                g.drawEllipse (pt.x - 3.0f, pt.y - 3.0f, 6.0f, 6.0f, 1.3f);
+            };
+            handle ({ vis.getX() + 2.0f + aW, vis.getY() + 3.0f });
+            handle ({ vis.getX() + 2.0f + aW + dW, sY });
+            handle ({ vis.getRight() - rW, sY });
+        }
+        else if (n.type == NodeType::lfo)
+        {
+            const auto accent = theme::clusterColour ((int) NodeCluster::mod);
+            const int shape = juce::jlimit (0, 4, (int) std::floor (n.params[1] * 5.0f));
+            juce::Path pth;
+            for (int i = 0; i <= 64; ++i)
+            {
+                const float u = (float) i / 64.0f;
+                float v = 0.0f;
+                if (shape == 0) v = std::sin (u * juce::MathConstants<float>::twoPi);
+                else if (shape == 1) v = 1.0f - 4.0f * std::abs (u - 0.5f);
+                else if (shape == 2) v = 2.0f * u - 1.0f;
+                else if (shape == 3) v = u < 0.5f ? 1.0f : -1.0f;
+                else v = std::sin (u * 37.0f) > 0.0f ? 1.0f : -1.0f;
+                const float x = vis.getX() + u * vis.getWidth();
+                const float y = vis.getCentreY() - v * (vis.getHeight() * 0.38f);
+                if (i == 0) pth.startNewSubPath (x, y); else pth.lineTo (x, y);
+            }
+            g.setColour (accent);
+            g.strokePath (pth, juce::PathStrokeType (1.3f));
+        }
+        else if (n.type == NodeType::vco || n.type == NodeType::abyss
+                 || n.type == NodeType::fracture || n.type == NodeType::mutant
+                 || n.type == NodeType::subcore)
+        {
+            const auto accent = theme::clusterColour ((int) NodeCluster::source);
+            int wave = 1;
+            if (n.type == NodeType::vco) wave = juce::jlimit (0, 3, (int) std::floor (n.params[0] * 4.0f));
+            else if (n.type == NodeType::subcore) wave = juce::jlimit (0, 2, (int) std::floor (n.params[1] * 3.0f));
+            else if (n.type == NodeType::fracture) wave = 0;
+            else if (n.type == NodeType::abyss) wave = n.params[0] < 0.5f ? 0 : 1;
+
+            juce::Path pth;
+            for (int i = 0; i <= 64; ++i)
+            {
+                const float u = (float) i / 64.0f;
+                const float ph = std::fmod (u * 2.0f, 1.0f);
+                float v = 0.0f;
+                if (wave == 0) v = std::sin (ph * juce::MathConstants<float>::twoPi);
+                else if (wave == 1) v = 2.0f * ph - 1.0f;
+                else if (wave == 2) v = ph < 0.5f ? 1.0f : -1.0f;
+                else v = 1.0f - 4.0f * std::abs (ph - 0.5f);
+                const float x = vis.getX() + u * vis.getWidth();
+                const float y = vis.getCentreY() - v * (vis.getHeight() * 0.38f);
+                if (i == 0) pth.startNewSubPath (x, y); else pth.lineTo (x, y);
+            }
+            g.setColour (accent);
+            g.strokePath (pth, juce::PathStrokeType (1.3f));
+        }
+        else if (n.type == NodeType::vcf)
+        {
+            const auto accent = theme::clusterColour ((int) NodeCluster::shape);
+            const int mode = juce::jlimit (0, 2, (int) std::floor (n.params[0] * 3.0f));
+            const float cutoff = std::pow (n.params[1], 2.2f);
+            juce::Path pth;
+            for (int i = 0; i <= 64; ++i)
+            {
+                const float u = (float) i / 64.0f;
+                float v = 0.0f;
+                if (mode == 0) v = u < cutoff ? 1.0f : juce::jmax (0.0f, 1.0f - (u - cutoff) / 0.18f);
+                else if (mode == 1) v = u > cutoff ? 1.0f : juce::jmax (0.0f, 1.0f - (cutoff - u) / 0.18f);
+                else v = juce::jmax (0.0f, 1.0f - std::abs (u - cutoff) / 0.14f);
+                const float x = vis.getX() + u * vis.getWidth();
+                const float y = vis.getBottom() - 2.0f - v * (vis.getHeight() - 5.0f);
+                if (i == 0) pth.startNewSubPath (x, y); else pth.lineTo (x, y);
+            }
+            g.setColour (accent);
+            g.strokePath (pth, juce::PathStrokeType (1.3f));
+        }
+        else if (n.type == NodeType::hydra)
+        {
+            const auto accent = theme::clusterColour ((int) NodeCluster::shape);
+            for (int i = 0; i < 3; ++i)
+            {
+                const float x = vis.getX() + 4.0f + i * (vis.getWidth() - 8.0f) / 3.0f;
+                const float h = (vis.getHeight() - 8.0f) * n.params[i];
+                g.setColour (accent.withAlpha (0.25f + 0.25f * n.params[i]));
+                g.fillRect (x + 2.0f, vis.getBottom() - 3.0f - h, (vis.getWidth() - 8.0f) / 3.0f - 6.0f, h);
+                g.setColour (accent);
+                g.drawRect (x + 2.0f, vis.getBottom() - 3.0f - h, (vis.getWidth() - 8.0f) / 3.0f - 6.0f, h, 1.0f);
+            }
+        }
+        else if (n.type == NodeType::sampler)
+        {
+            const auto accent = theme::clusterColour ((int) NodeCluster::source);
+            auto peaks = getPeaks (n.samplePath);
+            if (peaks.empty())
+            {
+                g.setColour (theme::muted);
+                g.setFont (theme::font (7.0f));
+                g.drawText ("CLICK TO LOAD SAMPLE", vis.toNearestInt(),
+                            juce::Justification::centred, false);
+            }
+            else
+            {
+                const float w = vis.getWidth() - 4.0f;
+                for (int i = 0; i < (int) peaks.size(); ++i)
+                {
+                    const float x = vis.getX() + 2.0f + w * (float) i / (float) peaks.size();
+                    const float h = juce::jmax (1.0f, peaks[(size_t) i] * (vis.getHeight() - 4.0f));
+                    g.setColour (accent.withAlpha (0.85f));
+                    g.fillRect (x, vis.getCentreY() - h * 0.5f, juce::jmax (1.0f, w / peaks.size() - 0.5f), h);
+                }
+                g.setColour (theme::ink);
+                g.fillRect (vis.getX() + vis.getWidth() * n.params[0], vis.getY(), 1.0f, vis.getHeight());
+                g.fillRect (vis.getX() + vis.getWidth() * n.params[1], vis.getY(), 1.0f, vis.getHeight());
+            }
+
+            auto btn = sampleButtonRect (n);
+            g.setColour (theme::paper);
+            g.fillRect (btn);
+            g.setColour (accent);
+            g.drawRect (btn, 1.0f);
+            g.setColour (theme::ink);
+            g.setFont (theme::font (6.0f));
+            g.drawText ("LOAD", btn.toNearestInt(), juce::Justification::centred, false);
+        }
+    }
+
     // controls
-    const float y0 = r.getY() + 30.0f + maxPorts * 16.0f + 6.0f;
+    const float y0 = r.getY() + 30.0f + maxPorts * 16.0f + visualHeight (n.type) + 6.0f;
     for (int i = 0; i < (int) spec.params.size(); ++i)
         drawControl (g, n, i, { r.getX() + 8.0f, y0 + i * 19.0f, r.getWidth() - 16.0f, 17.0f });
 }
@@ -439,6 +681,54 @@ void PatchCanvas::paint (juce::Graphics& g)
 
     for (const auto& n : patch.nodes)
         drawNode (g, n, n.id == selectedNode);
+
+    // strong patch-assist highlights
+    auto highlight = [this, &g] (int srcNode, int srcPort, bool srcOut)
+    {
+        for (const auto& n : patch.nodes)
+        {
+            const auto& spec = nodeSpec (n.type);
+            const auto& ports = srcOut ? spec.inputs : spec.outputs;
+            for (int i = 0; i < (int) ports.size(); ++i)
+            {
+                const bool match = srcOut
+                    ? portsMatch (patch, srcNode, srcPort, true, n.id, i, false)
+                    : portsMatch (patch, n.id, i, true, srcNode, srcPort, false);
+                if (! match) continue;
+                const auto p = portPos (n, i, srcOut);
+                g.setColour (theme::selected);
+                g.drawEllipse (p.x - 8.0f, p.y - 8.0f, 16.0f, 16.0f, 2.0f);
+                g.setColour (theme::selected.withAlpha (0.8f));
+                g.drawLine (p.x - 3.0f, p.y, p.x + 3.0f, p.y, 1.0f);
+                g.drawLine (p.x, p.y - 3.0f, p.x, p.y + 3.0f, 1.0f);
+
+                if (cableDragging && srcOut)
+                {
+                    if (const auto* src = patch.findNode (srcNode))
+                    {
+                        const auto a = portPos (*src, srcPort, false);
+                        g.setColour (theme::selected.withAlpha (0.28f));
+                        g.drawLine (a.x, a.y, p.x, p.y, 1.0f);
+                    }
+                }
+            }
+        }
+    };
+
+    if (cableDragging)
+    {
+        if (const auto* n = patch.findNode (cableNode))
+        {
+            const auto p = portPos (*n, cablePort, false);
+            g.setColour (theme::selected);
+            g.drawEllipse (p.x - 9.0f, p.y - 9.0f, 18.0f, 18.0f, 2.0f);
+            highlight (cableNode, cablePort, true);
+        }
+    }
+    else if (hoverNode >= 0)
+    {
+        highlight (hoverNode, hoverPort, ! hoverInput);
+    }
 
     if (cableDragging)
     {
@@ -500,6 +790,74 @@ void PatchCanvas::setStatus (const juce::String& s)
 }
 
 //==============================================================================
+void PatchCanvas::mouseMove (const juce::MouseEvent& e)
+{
+    const auto pos = e.position;
+
+    if (cableDragging)
+    {
+        cablePoint = pos;
+        int nodeId = -1, port = -1;
+        bool input = false;
+        if (portAt (pos, nodeId, port, input) >= 0)
+        {
+            hoverNode = nodeId;
+            hoverPort = port;
+            hoverInput = input;
+            if (input)
+            {
+                if (const auto* n = patch.findNode (nodeId))
+                {
+                    const auto& spec = nodeSpec (n->type);
+                    const bool ok = portsMatch (patch, cableNode, cablePort, true, nodeId, port, false);
+                    setStatus (ok ? "PATCH ASSIST  ·  RELEASE TO CONNECT  ·  "
+                                    + juce::String (spec.inputs[(size_t) port].name)
+                                  : "PATCH ASSIST  ·  WRONG SIGNAL TYPE");
+                }
+            }
+        }
+        else
+        {
+            hoverNode = hoverPort = -1;
+        }
+        repaint();
+        return;
+    }
+
+    int nodeId = -1, port = -1;
+    bool input = false;
+    if (portAt (pos, nodeId, port, input) >= 0)
+    {
+        hoverNode = nodeId;
+        hoverPort = port;
+        hoverInput = input;
+        if (const auto* n = patch.findNode (nodeId))
+        {
+            const auto& spec = nodeSpec (n->type);
+            const auto& ports = input ? spec.inputs : spec.outputs;
+            setStatus (juce::String (n->type == NodeType::sampler ? "SAMPLER" : spec.name) + "  ·  "
+                       + juce::String (ports[(size_t) port].name) + "  ·  "
+                       + (ports[(size_t) port].audio ? "AUDIO" : "CV")
+                       + (input ? " INPUT" : " OUTPUT"));
+        }
+        repaint();
+    }
+    else if (hoverNode >= 0)
+    {
+        hoverNode = hoverPort = -1;
+        repaint();
+    }
+}
+
+void PatchCanvas::mouseExit (const juce::MouseEvent&)
+{
+    if (! cableDragging)
+    {
+        hoverNode = hoverPort = -1;
+        repaint();
+    }
+}
+
 void PatchCanvas::mouseDown (const juce::MouseEvent& e)
 {
     grabKeyboardFocus();
@@ -551,12 +909,62 @@ void PatchCanvas::mouseDown (const juce::MouseEvent& e)
         return;
     }
 
+    const int hitNode = nodeAt (pos);
+    if (hitNode >= 0)
+    {
+        if (const auto* n = patch.findNode (hitNode))
+        {
+            const auto vis = visualRect (*n);
+
+            if (n->type == NodeType::sampler && vis.contains (pos))
+            {
+                selectedNode = hitNode;
+                auto chooser = std::make_shared<juce::FileChooser> (
+                    "Load sample", juce::File(), "*.wav;*.aif;*.aiff;*.flac;*.ogg");
+                chooser->launchAsync (juce::FileBrowserComponent::openMode
+                                        | juce::FileBrowserComponent::canSelectFiles,
+                    [this, hitNode, chooser] (const juce::FileChooser& fc)
+                    {
+                        const auto file = fc.getResult();
+                        if (! file.existsAsFile()) return;
+                        if (auto* edit = patch.findNode (hitNode))
+                        {
+                            edit->samplePath = file.getFullPathName();
+                            sampleCache.erase (edit->samplePath);
+                            commit();
+                            repaint();
+                        }
+                    });
+                return;
+            }
+
+            if (n->type == NodeType::adsr && vis.contains (pos))
+            {
+                selectedNode = hitNode;
+                envNode = hitNode;
+                const float u = juce::jlimit (0.0f, 1.0f, (pos.x - vis.getX()) / vis.getWidth());
+                envParam = u < 0.3f ? 0 : (u < 0.5f ? 1 : (u < 0.8f ? 2 : 3));
+                if (auto* edit = patch.findNode (hitNode))
+                {
+                    if (envParam == 0) edit->params[0] = juce::jlimit (0.0f, 1.0f, u / 0.3f);
+                    else if (envParam == 1) edit->params[1] = juce::jlimit (0.0f, 1.0f, (u - 0.3f) / 0.2f);
+                    else if (envParam == 2) edit->params[2] = juce::jlimit (0.0f, 1.0f,
+                        (vis.getBottom() - pos.y) / vis.getHeight());
+                    else edit->params[3] = juce::jlimit (0.0f, 1.0f, (u - 0.8f) / 0.2f);
+                }
+                repaint();
+                return;
+            }
+        }
+    }
+
     if (portAt (pos, nodeId, port, input) >= 0 && ! input)
     {
         cableDragging = true;
         cableNode = nodeId;
         cablePort = port;
         cablePoint = pos;
+        setStatus ("PATCH ASSIST  ·  DRAG TO A MATCHING INPUT");
         repaint();
         return;
     }
@@ -644,6 +1052,21 @@ void PatchCanvas::mouseDrag (const juce::MouseEvent& e)
             n->params[(size_t) controlParam] = v;
         repaint();
     }
+
+    if (envNode >= 0)
+    {
+        if (auto* n = patch.findNode (envNode))
+        {
+            const auto vis = visualRect (*n);
+            const float u = juce::jlimit (0.0f, 1.0f, (pos.x - vis.getX()) / vis.getWidth());
+            if (envParam == 0) n->params[0] = juce::jlimit (0.0f, 1.0f, u / 0.3f);
+            else if (envParam == 1) n->params[1] = juce::jlimit (0.0f, 1.0f, (u - 0.3f) / 0.2f);
+            else if (envParam == 2) n->params[2] = juce::jlimit (0.0f, 1.0f,
+                (vis.getBottom() - pos.y) / vis.getHeight());
+            else n->params[3] = juce::jlimit (0.0f, 1.0f, (u - 0.8f) / 0.2f);
+            repaint();
+        }
+    }
 }
 
 void PatchCanvas::mouseUp (const juce::MouseEvent& e)
@@ -666,12 +1089,14 @@ void PatchCanvas::mouseUp (const juce::MouseEvent& e)
 
         cableDragging = false;
         cableNode = cablePort = -1;
+        hoverNode = hoverPort = -1;
         commit();
     }
-    else if (dragNode >= 0 || controlNode >= 0)
+    else if (dragNode >= 0 || controlNode >= 0 || envNode >= 0)
     {
         dragNode = -1;
         controlNode = controlParam = -1;
+        envNode = envParam = -1;
         commit();
     }
 }

@@ -2,7 +2,7 @@
 
 **A node-and-cable modular synth.**
 
-Version 0.4.0 · Instrument + FX · VST3 + Standalone · Windows x64
+Version 0.5.0 · Instrument + FX · VST3 + Standalone · Windows x64
 
 ---
 
@@ -43,6 +43,8 @@ If you hear nothing, the signal path is broken. Check that **VCO OUT** reaches *
 
 ### Patch a cable
 
+Compatible inputs are highlighted with strong mustard rings and guide lines while you drag. Wrong signal types are not highlighted.
+
 Drag from an **output jack** (right edge of a node) to an **input jack** (left edge). Red is audio,
 blue is CV, green is gate. A cable that creates a loop or joins the wrong signal type is rejected.
 
@@ -52,6 +54,8 @@ blue is CV, green is gate. A cable that creates a loop or joins the wrong signal
 |---|---|
 | Move a node | Drag its header or empty body |
 | Change a value | Drag a parameter bar |
+| Shape an envelope | Drag inside the ADSR display |
+| Load a sample | Click the SAMPLER waveform, then choose a WAV/AIFF/FLAC |
 | Cycle a waveform / mode | Click the boxed value |
 | Select | Click a node or cable |
 | Delete | Select and press Delete, or right-click |
@@ -92,6 +96,7 @@ blue is CV, green is gate. A cable that creates a loop or joins the wrong signal
 | **MULT** | CV multiple |
 | **HYDRA** | Three-band filter bank |
 | **QUANT** | Pitch quantiser |
+| **SAMPLER** | WAV/AIFF/FLAC sampler with waveform view and load button |
 
 Detailed parameters are in `docs/02-modules.md`.
 

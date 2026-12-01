@@ -151,3 +151,15 @@ presets and state format; the instrument simply hides the INPUT node.
 | **MOD** | LFO, ADSR, ATT, S&H, ENV F, MULT, QUANT |
 | **FX** | CHORUS, PHASER, FLANGER, DELAY, REVERB, RESONATOR, PARTICLE, FREQ, COMP |
 | **UTL** | MIX 4, OUTPUT |
+
+
+## SAMPLER
+
+| Port | Direction | Type |
+|---|---|---|
+| PITCH | in | CV |
+| GATE | in | CV |
+| OUT | out | Audio |
+
+Controls: **START**, **END**, **PITCH**, **LOOP** (one-shot / loop). Click the waveform area to
+load a WAV, AIFF, FLAC or OGG file. The node draws the waveform and start/end markers.

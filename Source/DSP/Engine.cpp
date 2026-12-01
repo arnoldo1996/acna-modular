@@ -1,4 +1,5 @@
 #include "DSP/Engine.h"
+#include <juce_audio_formats/juce_audio_formats.h>
 
 #include <algorithm>
 #include <atomic>
@@ -89,6 +90,12 @@ struct NodeState
     Grain grains[6];
     double spawnClock = 0.0;
 
+    std::vector<float> sampleData;
+    double sampleRate = 44100.0;
+    double samplePos = 0.0;
+    bool samplePlaying = false;
+    juce::String samplePath;
+
     void configure (int newType, double sr)
     {
         if (type == newType) return;
@@ -168,6 +175,46 @@ struct NodeState
         }
     }
 
+    void loadSample (const juce::String& path, double hostRate)
+    {
+        juce::ignoreUnused (hostRate);
+        if (path == samplePath)
+            return;
+
+        samplePath = path;
+        sampleData.clear();
+        samplePos = 0.0;
+        samplePlaying = false;
+
+        if (path.isEmpty())
+            return;
+
+        juce::AudioFormatManager formats;
+        formats.registerBasicFormats();
+        auto file = juce::File (path);
+        if (! file.existsAsFile())
+            return;
+
+        if (auto reader = std::unique_ptr<juce::AudioFormatReader> (formats.createReaderFor (file)))
+        {
+            const int n = (int) reader->lengthInSamples;
+            if (n <= 0)
+                return;
+
+            juce::AudioBuffer<float> buffer ((int) juce::jmax (1u, reader->numChannels), n);
+            reader->read (&buffer, 0, n, 0, true, true);
+            sampleData.resize ((size_t) n);
+            for (int i = 0; i < n; ++i)
+            {
+                float v = 0.0f;
+                for (int c = 0; c < buffer.getNumChannels(); ++c)
+                    v += buffer.getSample (c, i);
+                sampleData[(size_t) i] = v / (float) buffer.getNumChannels();
+            }
+            sampleRate = reader->sampleRate;
+        }
+    }
+
     void reset()
     {
         phase = phase2 = phase3 = 0.0;
@@ -186,6 +233,8 @@ struct NodeState
             revIdx[i] = 0;
             revLpL[i] = revLpR[i] = 0.0f;
             apL[i] = apR[i] = 0.0f;
+            samplePos = 0.0;
+        samplePlaying = false;
         }
         for (int i = 0; i < 3; ++i)
         {
@@ -201,6 +250,8 @@ struct NodeState
         for (int i = 0; i < 3; ++i) hydra[i].reset();
         for (auto& g : grains) g = {};
         spawnClock = 0.0;
+        samplePos = 0.0;
+        samplePlaying = false;
     }
 };
 
@@ -248,8 +299,14 @@ struct Engine::Impl
     void configurePatch (const Patch& p)
     {
         for (const auto& n : p.nodes)
+        {
             if (n.id >= 0 && n.id < 128)
+            {
                 states[n.id].configure ((int) n.type, sr);
+                if (n.type == NodeType::sampler)
+                    states[n.id].loadSample (n.samplePath, sr);
+            }
+        }
     }
 
     void setPatch (std::shared_ptr<const Patch> p)
@@ -761,6 +818,46 @@ struct Engine::Impl
                     if (allowed (((semis + d) % 12 + 12) % 12)) { best = semis + d; break; }
                 }
                 out[0] = (best + root) / 12.0f;
+                break;
+            }
+
+            case NodeType::sampler:
+            {
+                if (s.sampleData.empty()) break;
+                const bool gateNow = in[1] > 0.5f;
+                if (gateNow && ! s.gatePrev)
+                {
+                    s.samplePos = (double) p[0] * (double) (s.sampleData.size() - 1);
+                    s.samplePlaying = true;
+                }
+                s.gatePrev = gateNow;
+                if (! s.samplePlaying) break;
+
+                const double length = (double) s.sampleData.size();
+                const double start = juce::jlimit (0.0, length - 2.0, (double) p[0] * (length - 1.0));
+                const double end = juce::jlimit (start + 1.0, length - 1.0,
+                                                 (double) p[1] * (length - 1.0));
+                const double pitch = (p[2] * 2.0f - 1.0f) * 12.0;
+                const double rate = std::pow (2.0, (in[0] + pitch) / 12.0)
+                                    * (s.sampleRate / sr);
+                s.samplePos += rate;
+
+                if (p[3] > 0.5f)
+                {
+                    if (s.samplePos >= end)
+                        s.samplePos = start + std::fmod (s.samplePos - start, end - start);
+                }
+                else if (s.samplePos >= end)
+                {
+                    s.samplePlaying = false;
+                    break;
+                }
+
+                const int i0 = (int) s.samplePos;
+                const int i1 = juce::jlimit (0, (int) s.sampleData.size() - 1, i0 + 1);
+                const float f = (float) (s.samplePos - std::floor (s.samplePos));
+                out[0] = (s.sampleData[(size_t) i0] * (1.0f - f)
+                          + s.sampleData[(size_t) i1] * f) * 0.8f;
                 break;
             }
 

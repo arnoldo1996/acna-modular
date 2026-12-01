@@ -2,6 +2,8 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <functional>
+#include <map>
+#include <vector>
 #include "DSP/Patch.h"
 
 namespace acna::modular
@@ -23,6 +25,8 @@ public:
     void mouseDown (const juce::MouseEvent&) override;
     void mouseDrag (const juce::MouseEvent&) override;
     void mouseUp (const juce::MouseEvent&) override;
+    void mouseMove (const juce::MouseEvent&) override;
+    void mouseExit (const juce::MouseEvent&) override;
     bool keyPressed (const juce::KeyPress&) override;
 
 private:
@@ -34,6 +38,10 @@ private:
     int cableAt (juce::Point<float>) const;
 
     void drawNode (juce::Graphics&, const PatchNode&, bool selected);
+    int visualHeight (NodeType) const;
+    juce::Rectangle<float> visualRect (const PatchNode&) const;
+    juce::Rectangle<float> sampleButtonRect (const PatchNode&) const;
+    std::vector<float> getPeaks (const juce::String& path);
     void drawControl (juce::Graphics&, const PatchNode&, int param, juce::Rectangle<float> area);
     void drawCable (juce::Graphics&, juce::Point<float> a, juce::Point<float> b,
                     juce::Colour, bool highlight);
@@ -54,6 +62,10 @@ private:
 
     int controlNode = -1, controlParam = -1;
     juce::Rectangle<float> controlArea;
+    int envNode = -1, envParam = -1;
+    int hoverNode = -1, hoverPort = -1;
+    bool hoverInput = false;
+    std::map<juce::String, std::vector<float>> sampleCache;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PatchCanvas)
 };

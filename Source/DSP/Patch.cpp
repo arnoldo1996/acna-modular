@@ -66,6 +66,8 @@ static const NodeSpec specs[] =
       { "LOW", "MID", "HIGH", "MIX" }, 210 },
     { "QUANT", "QNT", { { "IN", false } }, { { "OUT", false } },
       { "SCALE", "ROOT" }, 200 },
+    { "SAMPLER", "SMP", { { "PITCH", false }, { "GATE", false } }, { { "OUT", true } },
+      { "START", "END", "PITCH", "LOOP" }, 240 },
 };
 
 NodeCluster clusterOf (NodeType type)
@@ -80,7 +82,8 @@ NodeCluster clusterOf (NodeType type)
         case NodeType::mutant:
         case NodeType::subcore:
         case NodeType::pluck:
-        case NodeType::input:       return NodeCluster::source;
+        case NodeType::input:
+        case NodeType::sampler:     return NodeCluster::source;
         case NodeType::vcf:
         case NodeType::drive:
         case NodeType::crush:
@@ -137,6 +140,7 @@ bool isDiscreteParam (NodeType type, int paramIndex)
     if (type == NodeType::lfo && paramIndex == 1) return true;
     if (type == NodeType::subcore && paramIndex == 1) return true;
     if (type == NodeType::quant && paramIndex == 0) return true;
+    if (type == NodeType::sampler && paramIndex == 3) return true;
     return false;
 }
 
@@ -147,6 +151,7 @@ int discreteParamCount (NodeType type, int paramIndex)
     if (type == NodeType::lfo && paramIndex == 1) return 5;
     if (type == NodeType::subcore && paramIndex == 1) return 3;
     if (type == NodeType::quant && paramIndex == 0) return 4;
+    if (type == NodeType::sampler && paramIndex == 3) return 2;
     return 0;
 }
 
@@ -181,6 +186,9 @@ juce::String discreteParamName (NodeType type, int paramIndex, float normalised)
         static const char* names[] = { "CHROMATIC", "MAJOR", "MINOR", "PENTA" };
         return names[juce::jlimit (0, 3, (int) std::floor (normalised * 4.0f))];
     }
+
+    if (type == NodeType::sampler && paramIndex == 3)
+        return normalised > 0.5f ? "LOOP" : "ONE SHOT";
 
     return {};
 }
@@ -221,6 +229,7 @@ std::array<float, kMaxParams> defaultParams (NodeType type)
         case NodeType::envf:     p[0] = 0.10f; p[1] = 0.35f; p[2] = 0.80f; break;
         case NodeType::hydra:    p[0] = 0.55f; p[1] = 0.55f; p[2] = 0.55f; p[3] = 0.60f; break;
         case NodeType::quant:    p[0] = 0.0f; p[1] = 0.0f; break;
+        case NodeType::sampler:  p[0] = 0.0f; p[1] = 1.0f; p[2] = 0.5f; p[3] = 0.0f; break;
         default: break;
     }
     return p;
@@ -397,6 +406,7 @@ juce::ValueTree Patch::toValueTree() const
         nt.setProperty ("type", (int) n.type, nullptr);
         nt.setProperty ("x", n.x, nullptr);
         nt.setProperty ("y", n.y, nullptr);
+        nt.setProperty ("samplePath", n.samplePath, nullptr);
         for (int i = 0; i < (int) nodeSpec (n.type).params.size(); ++i)
             nt.setProperty ("p" + juce::String (i), n.params[(size_t) i], nullptr);
         tree.appendChild (nt, nullptr);
@@ -433,6 +443,7 @@ Patch Patch::fromValueTree (const juce::ValueTree& tree)
             n.type = nodeTypeFromIndex ((int) c.getProperty ("type", 0));
             n.x = (float) c.getProperty ("x", 0.0);
             n.y = (float) c.getProperty ("y", 0.0);
+            n.samplePath = c.getProperty ("samplePath", "").toString();
             n.params = defaultParams (n.type);
             for (int p = 0; p < (int) nodeSpec (n.type).params.size(); ++p)
                 n.params[(size_t) p] = (float) c.getProperty ("p" + juce::String (p), n.params[(size_t) p]);

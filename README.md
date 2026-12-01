@@ -3,7 +3,7 @@
 **A true node-and-cable modular synth — instrument and FX in one engine.**
 
 Place modules, drag cables between ports, and build the signal path yourself.
-`v0.4.0` · VST3 + Standalone · Windows x64 · JUCE 8 / C++20
+`v0.5.0` · VST3 + Standalone · Windows x64 · JUCE 8 / C++20
 
 ![ACNA MODULAR node canvas](docs/images/main.png)
 
@@ -69,13 +69,15 @@ An output can fan out to many inputs; each input takes one cable. Cycles are rej
 | **MULT** | CV in → 3 CV outs | — | Multiple / fan-out |
 | **HYDRA** | Audio in → audio out | Low, Mid, High, Mix | Three-band spectral filter bank |
 | **QUANT** | CV in → CV out | Scale, Root | Pitch quantiser |
+| **SAMPLER** | Pitch, Gate in → audio out | Start, End, Pitch, Loop | WAV/AIFF/FLAC sampler with waveform view and load button |
 
 ---
 
 ## Canvas
 
 - **Add a module:** click one in the left palette, or right-click the canvas.
-- **Patch:** drag from an output jack to an input jack. Invalid types and cycles are rejected.
+- **Patch:** drag from an output jack to an input jack. Compatible inputs light up with a strong mustard ring and guide lines; invalid types and cycles are rejected.
+- **Visuals:** VCO wave, VCF curve, LFO shape, editable ADSR envelope and sampler waveform are drawn inside their nodes.
 - **Move:** drag a node by its header or empty body.
 - **Edit:** drag a parameter bar; click a waveform/mode box to cycle it.
 - **Remove:** select a node or cable and press Delete; right-click also works.
@@ -104,7 +106,7 @@ and ultramarine CV cables. No gradients, glow, glass or rounded cards.
 Run the installer:
 
 ```
-dist\ACNA_MODULAR_0.4.0_Setup.exe
+dist\ACNA_MODULAR_0.5.0_Setup.exe
 ```
 
 | What | Where |
@@ -115,7 +117,7 @@ dist\ACNA_MODULAR_0.4.0_Setup.exe
 | FX standalone | `C:\Program Files\ACNA AUDIO\ACNA MODULAR\ACNA MODULAR FX.exe` |
 | Patches | `Documents\ACNA MODULAR\Patches` |
 
-Portable ZIP: `dist\ACNA_MODULAR_0.4.0_Windows_x64.zip`.
+Portable ZIP: `dist\ACNA_MODULAR_0.5.0_Windows_x64.zip`.
 
 ---
 
@@ -131,8 +133,8 @@ local `JUCE/` tree is absent.
 
 | Artefact | Path |
 |---|---|
-| Installer | `dist\ACNA_MODULAR_0.4.0_Setup.exe` |
-| Portable ZIP | `dist\ACNA_MODULAR_0.4.0_Windows_x64.zip` |
+| Installer | `dist\ACNA_MODULAR_0.5.0_Setup.exe` |
+| Portable ZIP | `dist\ACNA_MODULAR_0.5.0_Windows_x64.zip` |
 | Instrument VST3 | `dist\ACNA MODULAR.vst3` |
 | FX VST3 | `dist\ACNA MODULAR FX.vst3` |
 | Instrument standalone | `dist\ACNA MODULAR.exe` |
@@ -164,6 +166,6 @@ non-finite output, verifies cycle rejection and round-trips the graph state.
 
 ## Status
 
-**0.4.0** is a dual instrument/FX node modular with 33 modules. The graph, patching, presets, editor, installer and
+**0.5.0** is a dual instrument/FX node modular with 33 modules and a live visual layer. The graph, patching, presets, editor, installer and
 standalone build are complete. Planned: polyphony, host-synced LFOs, per-node preset files,
 MIDI learn, MPE and a macOS build.

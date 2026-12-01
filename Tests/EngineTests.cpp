@@ -4,6 +4,7 @@
 #include <memory>
 #include "DSP/Engine.h"
 #include "DSP/Patch.h"
+#include <juce_audio_formats/juce_audio_formats.h>
 
 using namespace acna::modular;
 
@@ -174,6 +175,50 @@ int main()
     else
     {
         std::cout << "  [ok] utility bank peak " << bank2Peak << "\n";
+    }
+
+    // Sampler: write a short test WAV, load it into a SAMPLER node and render
+    {
+        auto temp = juce::File::getSpecialLocation (juce::File::tempDirectory)
+                        .getChildFile ("acna_modular_sampler_test.wav");
+        temp.deleteFile();
+        {
+            juce::AudioBuffer<float> src (1, 48000);
+            for (int i = 0; i < src.getNumSamples(); ++i)
+                src.setSample (0, i, std::sin (2.0f * juce::MathConstants<float>::pi
+                                              * 220.0f * (float) i / 48000.0f) * 0.5f);
+            juce::WavAudioFormat wav;
+            if (auto stream = std::unique_ptr<juce::FileOutputStream> (temp.createOutputStream()))
+            {
+                if (auto* writer = wav.createWriterFor (stream.get(), 48000.0, 1, 16, {}, 0))
+                {
+                    stream.release();
+                    writer->writeFromAudioSampleBuffer (src, 0, src.getNumSamples());
+                    delete writer;
+                }
+            }
+        }
+
+        Patch sp;
+        const int sk = sp.addNode (NodeType::key, 20, 20);
+        const int sm = sp.addNode (NodeType::sampler, 250, 20);
+        const int so = sp.addNode (NodeType::output, 520, 20);
+        if (auto* n = sp.findNode (sm))
+            n->samplePath = temp.getFullPathName();
+        sp.connect (sk, 0, sm, 0);
+        sp.connect (sk, 1, sm, 1);
+        sp.connect (sm, 0, so, 0);
+        const float samplePeak = runPatch (engine, sp, 20, true);
+        if (samplePeak < 1.0e-4f)
+        {
+            std::cout << "  [fail] sampler peak " << samplePeak << "\n";
+            ok = false;
+        }
+        else
+        {
+            std::cout << "  [ok] sampler peak " << samplePeak << "\n";
+        }
+        temp.deleteFile();
     }
 
     // Cycle rejection

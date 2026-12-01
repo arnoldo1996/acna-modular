@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(ACNA_MODULAR VERSION 0.4.0 LANGUAGES CXX)
+project(ACNA_MODULAR VERSION 0.5.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -122,6 +122,7 @@ target_compile_definitions(ACNA_MODULAR_TESTS PRIVATE
 target_link_libraries(ACNA_MODULAR_TESTS PRIVATE
     juce::juce_audio_basics
     juce::juce_audio_devices
+    juce::juce_audio_formats
     juce::juce_data_structures
     juce::juce_dsp
     juce::juce_recommended_config_flags

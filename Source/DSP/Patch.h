@@ -41,10 +41,11 @@ enum class NodeType
     envf,
     mult,
     hydra,
-    quant
+    quant,
+    sampler
 };
 
-constexpr int kNumNodeTypes = 33;
+constexpr int kNumNodeTypes = 34;
 
 enum class NodeCluster { source, shape, mod, fx, util };
 NodeCluster clusterOf (NodeType);
@@ -98,6 +99,7 @@ struct PatchNode
     NodeType type = NodeType::vca;
     float x = 0.0f, y = 0.0f;
     std::array<float, kMaxParams> params {};
+    juce::String samplePath;
 };
 
 struct PatchConnection
