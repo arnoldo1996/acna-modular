@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(ACNA_MODULAR VERSION 0.1.0 LANGUAGES CXX)
+project(ACNA_MODULAR VERSION 0.2.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -48,12 +48,11 @@ target_sources(ACNA_MODULAR PRIVATE
     Source/Plugin/PluginProcessor.cpp
     Source/Plugin/PluginEditor.cpp
     Source/Core/Params.cpp
-    Source/Core/PresetManager.cpp
     Source/DSP/Engine.cpp
+    Source/DSP/Patch.cpp
     Source/UI/Theme.cpp
-    Source/UI/ModuleCard.cpp
-    Source/UI/PatchBay.cpp
-    Source/UI/ModPanel.cpp
+    Source/UI/PatchCanvas.cpp
+    Source/UI/ModulePalette.cpp
 )
 
 target_include_directories(ACNA_MODULAR PRIVATE Source)
@@ -86,6 +85,7 @@ juce_add_console_app(ACNA_MODULAR_TESTS PRODUCT_NAME "ACNA MODULAR Tests")
 target_sources(ACNA_MODULAR_TESTS PRIVATE
     Tests/EngineTests.cpp
     Source/DSP/Engine.cpp
+    Source/DSP/Patch.cpp
 )
 
 target_include_directories(ACNA_MODULAR_TESTS PRIVATE Source)
@@ -97,6 +97,7 @@ target_compile_definitions(ACNA_MODULAR_TESTS PRIVATE
 target_link_libraries(ACNA_MODULAR_TESTS PRIVATE
     juce::juce_audio_basics
     juce::juce_audio_devices
+    juce::juce_data_structures
     juce::juce_dsp
     juce::juce_recommended_config_flags
     juce::juce_recommended_warning_flags

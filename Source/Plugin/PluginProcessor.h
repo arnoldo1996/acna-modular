@@ -3,9 +3,11 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <atomic>
+#include <memory>
+#include <mutex>
 #include "Core/Params.h"
-#include "Core/PresetManager.h"
 #include "DSP/Engine.h"
+#include "DSP/Patch.h"
 
 class ACNAModularProcessor : public juce::AudioProcessor
 {
@@ -25,7 +27,7 @@ public:
     bool acceptsMidi() const override { return true; }
     bool producesMidi() const override { return false; }
     bool isMidiEffect() const override { return false; }
-    double getTailLengthSeconds() const override { return 6.0; }
+    double getTailLengthSeconds() const override { return 3.0; }
 
     int getNumPrograms() override { return 1; }
     int getCurrentProgram() override { return 0; }
@@ -36,12 +38,32 @@ public:
     void getStateInformation (juce::MemoryBlock&) override;
     void setStateInformation (const void*, int) override;
 
+    //==== Patch API (message thread) =========================================
+    acna::modular::Patch getPatchCopy() const;
+    void setPatch (acna::modular::Patch);
+    int getPatchRevision() const { return revision.load(); }
+
+    int getNumFactoryPatches() const { return acna::modular::numFactoryPatches(); }
+    juce::String getFactoryName (int index) const { return acna::modular::factoryPatchName (index); }
+    void loadFactoryPatch (int index);
+
+    juce::String getPatchName() const;
+    void setPatchName (const juce::String&);
+
+    juce::File patchDirectory() const { return acna::modular::factoryPatchDirectory(); }
+    bool savePatchToFile (const juce::File&);
+    bool loadPatchFromFile (const juce::File&);
+
     juce::AudioProcessorValueTreeState apvts;
     acna::modular::Engine engine;
-    acna::modular::PresetManager presets;
     juce::MidiKeyboardState keyboardState;
     std::atomic<double> hostBpm { 120.0 };
 
 private:
+    mutable std::mutex patchMutex;
+    std::shared_ptr<acna::modular::Patch> currentPatch;
+    std::atomic<int> revision { 0 };
+    juce::String patchName { "Init Patch" };
+
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ACNAModularProcessor)
 };

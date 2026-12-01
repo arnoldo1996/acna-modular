@@ -1,149 +1,98 @@
 #include "Plugin/PluginEditor.h"
 #include "Plugin/PluginProcessor.h"
+#include "Core/Params.h"
+#include <algorithm>
 
 using namespace acna::modular;
 
-//==============================================================================
 ACNAModularEditor::ACNAModularEditor (ACNAModularProcessor& p)
     : AudioProcessorEditor (&p),
       proc (p),
-      patchBay (p.apvts),
-      modPanel (p.apvts),
-      keyboard (p.keyboardState, juce::MidiKeyboardComponent::horizontalKeyboard),
-      master (p.apvts, ids::master, "MASTER", theme::sand, 40.0f)
+      keyboard (p.keyboardState, juce::MidiKeyboardComponent::horizontalKeyboard)
 {
     juce::LookAndFeel::setDefaultLookAndFeel (&lnf);
 
-    std::array<ModuleCard::KnobSpec, 4> srcSpecs = {{
-        { ids::sourceTune,  { "TUNE", "TUNE", "TUNE", "TUNE" } },
-        { ids::sourceShape, { "MORPH", "FM DEPTH", "DETUNE", "COLOR" } },
-        { ids::sourceAux,   { "SUB", "RATIO", "SUB", "RES" } },
-        { ids::sourceMix,   { "NOISE", "FEEDBACK", "MIX", "LEVEL" } }
-    }};
-
-    std::array<ModuleCard::KnobSpec, 4> fltSpecs = {{
-        { ids::filterCutoff, std::vector<juce::String> (5, "CUTOFF") },
-        { ids::filterRes,    std::vector<juce::String> (5, "RES") },
-        { ids::filterDrive,  std::vector<juce::String> (5, "DRIVE") },
-        { ids::filterMix,    std::vector<juce::String> (5, "MIX") }
-    }};
-
-    std::array<ModuleCard::KnobSpec, 4> shpSpecs = {{
-        { ids::shaperAmount, { "AMOUNT", "AMOUNT", "AMOUNT", "AMOUNT" } },
-        { ids::shaperTone,   { "TONE", "TONE", "TONE", "TONE" } },
-        { ids::shaperBias,   { "BIAS", "BIAS", "BIAS", "BIAS" } },
-        { ids::shaperMix,    { "MIX", "MIX", "MIX", "MIX" } }
-    }};
-
-    std::array<ModuleCard::KnobSpec, 4> motSpecs = {{
-        { ids::motionRate,     { "RATE", "RATE", "RATE", "RATE" } },
-        { ids::motionDepth,    { "DEPTH", "DEPTH", "DEPTH", "DEPTH" } },
-        { ids::motionFeedback, { "FEEDBACK", "FEEDBACK", "FEEDBACK", "FEEDBACK" } },
-        { ids::motionMix,      { "MIX", "MIX", "MIX", "MIX" } }
-    }};
-
-    std::array<ModuleCard::KnobSpec, 4> spcSpecs = {{
-        { ids::spaceTime,     { "TIME", "SIZE", "TUNE", "WIDTH" } },
-        { ids::spaceFeedback, { "FEEDBACK", "DECAY", "DECAY", "FEEDBACK" } },
-        { ids::spaceTone,     { "TONE", "DAMP", "TONE", "TONE" } },
-        { ids::spaceMix,      { "MIX", "MIX", "MIX", "MIX" } }
-    }};
-
-    modules[0] = std::make_unique<ModuleCard> (p.apvts, "SOURCE", ids::sourceType,
-                                               juce::StringArray (kSourceNames, kNumSources),
-                                               theme::ice, srcSpecs);
-    modules[1] = std::make_unique<ModuleCard> (p.apvts, "FILTER", ids::filterType,
-                                               juce::StringArray (kFilterNames, kNumFilters),
-                                               theme::coral, fltSpecs);
-    modules[2] = std::make_unique<ModuleCard> (p.apvts, "SHAPER", ids::shaperType,
-                                               juce::StringArray (kShaperNames, kNumShapers),
-                                               theme::lime, shpSpecs);
-    modules[3] = std::make_unique<ModuleCard> (p.apvts, "MOTION", ids::motionType,
-                                               juce::StringArray (kMotionNames, kNumMotions),
-                                               theme::violet, motSpecs);
-    modules[4] = std::make_unique<ModuleCard> (p.apvts, "SPACE", ids::spaceType,
-                                               juce::StringArray (kSpaceNames, kNumSpaces),
-                                               theme::sand, spcSpecs);
-
-    for (auto& m : modules)
-        addAndMakeVisible (*m);
-
-    addAndMakeVisible (patchBay);
-    addAndMakeVisible (modPanel);
-
+    addAndMakeVisible (palette);
+    addAndMakeVisible (canvas);
     addAndMakeVisible (presetBox);
-    presetBox.setColour (juce::ComboBox::backgroundColourId, theme::inset);
-
     for (auto* b : { &prev, &next, &initBtn, &saveBtn, &loadBtn })
-    {
-        b->setColour (juce::TextButton::buttonColourId, theme::panelAlt);
         addAndMakeVisible (*b);
-    }
-
     addAndMakeVisible (master);
     addAndMakeVisible (meter);
 
-    keyboard.setAvailableRange (24, 96);
-    keyboard.setKeyWidth (17.0f);
-    keyboard.setOctaveForMiddleC (4);
-    keyboard.setScrollButtonsVisible (false);
-    keyboard.setColour (juce::MidiKeyboardComponent::whiteNoteColourId, juce::Colour (0xffdbe6f2));
-    keyboard.setColour (juce::MidiKeyboardComponent::blackNoteColourId, juce::Colour (0xff0b1220));
-    keyboard.setColour (juce::MidiKeyboardComponent::keySeparatorLineColourId, juce::Colour (0xff2a3446));
-    keyboard.setColour (juce::MidiKeyboardComponent::mouseOverKeyOverlayColourId, theme::ice.withAlpha (0.18f));
-    keyboard.setColour (juce::MidiKeyboardComponent::keyDownOverlayColourId, theme::ice.withAlpha (0.55f));
-    addAndMakeVisible (keyboard);
+    master.setSliderStyle (juce::Slider::LinearHorizontal);
+    master.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
+    masterAttach = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (
+        proc.apvts, ids::master, master);
 
-    presetBox.onChange = [this]
+    presetBox.setColour (juce::ComboBox::backgroundColourId, theme::paper);
+    presetBox.onChange = [this] { loadPresetId (presetBox.getSelectedId()); };
+
+    prev.onClick = [this]
     {
-        const int id = presetBox.getSelectedId();
-        if (id > 0)
-            proc.presets.loadIndex (id - 1);
+        const int n = presetBox.getNumItems();
+        if (n > 0)
+        {
+            int id = presetBox.getSelectedId();
+            id = id <= 1 ? n : id - 1;
+            presetBox.setSelectedId (id, juce::sendNotificationSync);
+        }
     };
-
-    prev.onClick = [this] { proc.presets.step (-1); };
-    next.onClick = [this] { proc.presets.step (1); };
-    initBtn.onClick = [this] { proc.presets.loadIndex (0); };
-    saveBtn.onClick = [this] { showSaveDialog(); };
-    loadBtn.onClick = [this]
+    next.onClick = [this]
     {
-        auto chooser = std::make_shared<juce::FileChooser> (
-            "Load patch", proc.presets.presetDirectory(), "*.acnamod");
-        chooser->launchAsync (juce::FileBrowserComponent::openMode
-                                | juce::FileBrowserComponent::canSelectFiles,
-                              [this, chooser] (const juce::FileChooser& fc)
-                              {
-                                  const auto file = fc.getResult();
-                                  if (file.existsAsFile())
-                                      proc.presets.loadFile (file);
-                              });
+        const int n = presetBox.getNumItems();
+        if (n > 0)
+        {
+            int id = presetBox.getSelectedId();
+            id = id >= n ? 1 : id + 1;
+            presetBox.setSelectedId (id, juce::sendNotificationSync);
+        }
     };
+    initBtn.onClick = [this] { loadPresetId (1); };
+    saveBtn.onClick = [this] { savePatch(); };
+    loadBtn.onClick = [this] { loadPatch(); };
 
-    proc.presets.onChange = [this]
+    palette.onAdd = [this] (NodeType type) { canvas.addNode (type); };
+
+    canvas.setPatch (proc.getPatchCopy());
+    localRevision = proc.getPatchRevision();
+    canvas.onPatchChanged = [this] (const Patch& p)
     {
-        refreshPresetBox();
+        proc.setPatch (p);
+        localRevision = proc.getPatchRevision();
+        statusText = "PATCH UPDATED  ·  " + juce::String (p.nodes.size()) + " NODES  ·  "
+                     + juce::String (p.connections.size()) + " CABLES";
         repaint();
     };
+    canvas.onStatus = [this] (const juce::String& s) { statusText = s; repaint(); };
+
+    keyboard.setAvailableRange (24, 96);
+    keyboard.setOctaveForMiddleC (4);
+    keyboard.setScrollButtonsVisible (false);
+    keyboard.setColour (juce::MidiKeyboardComponent::whiteNoteColourId, juce::Colour (0xfffffdf8));
+    keyboard.setColour (juce::MidiKeyboardComponent::blackNoteColourId, theme::ink);
+    keyboard.setColour (juce::MidiKeyboardComponent::keySeparatorLineColourId, theme::line);
+    keyboard.setColour (juce::MidiKeyboardComponent::mouseOverKeyOverlayColourId, theme::selected.withAlpha (0.22f));
+    keyboard.setColour (juce::MidiKeyboardComponent::keyDownOverlayColourId, theme::selected.withAlpha (0.55f));
+    addAndMakeVisible (keyboard);
 
     refreshPresetBox();
-
-    setResizable (true, true);
-    setResizeLimits (1200, 760, 2400, 1500);
-    setSize (1440, 900);
-    setWantsKeyboardFocus (true);
 
     if (auto preset = juce::SystemStats::getEnvironmentVariable ("ACNA_MODULAR_PRESET", {});
         preset.isNotEmpty())
     {
-        proc.presets.loadIndex (preset.getIntValue());
+        loadPresetId (preset.getIntValue() + 1);
     }
 
+    setResizable (true, true);
+    setResizeLimits (1200, 760, 2400, 1600);
+    setSize (1500, 940);
+    setWantsKeyboardFocus (true);
     startTimerHz (30);
 }
 
 ACNAModularEditor::~ACNAModularEditor()
 {
-    proc.presets.onChange = nullptr;
     juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
 }
 
@@ -151,28 +100,122 @@ ACNAModularEditor::~ACNAModularEditor()
 void ACNAModularEditor::refreshPresetBox()
 {
     presetBox.clear (juce::dontSendNotification);
-    const auto& entries = proc.presets.entries();
+    userFiles.clear();
 
-    for (int i = 0; i < (int) entries.size(); ++i)
-        presetBox.addItem (entries[(size_t) i].name, i + 1);
+    const int factoryCount = proc.getNumFactoryPatches();
+    for (int i = 0; i < factoryCount; ++i)
+        presetBox.addItem (proc.getFactoryName (i), i + 1);
 
-    presetBox.setSelectedId (proc.presets.currentIndex() + 1, juce::dontSendNotification);
+    auto files = proc.patchDirectory().findChildFiles (juce::File::findFiles, false, "*.acnamod");
+    for (const auto& f : files)
+        userFiles.push_back (f);
+
+    std::sort (userFiles.begin(), userFiles.end(),
+               [] (const juce::File& a, const juce::File& b)
+               { return a.getFileName().compareIgnoreCase (b.getFileName()) < 0; });
+
+    for (int i = 0; i < (int) userFiles.size(); ++i)
+        presetBox.addItem (userFiles[(size_t) i].getFileNameWithoutExtension(), factoryCount + i + 1);
+
+    const auto current = proc.getPatchName();
+    int selected = 1;
+    for (int i = 0; i < factoryCount; ++i)
+        if (proc.getFactoryName (i) == current)
+            selected = i + 1;
+    for (int i = 0; i < (int) userFiles.size(); ++i)
+        if (userFiles[(size_t) i].getFileNameWithoutExtension() == current)
+            selected = factoryCount + i + 1;
+
+    presetBox.setSelectedId (selected, juce::dontSendNotification);
 }
 
-void ACNAModularEditor::showSaveDialog()
+void ACNAModularEditor::loadPresetId (int id)
 {
-    auto* aw = new juce::AlertWindow ("Save patch", "Name this patch",
-                                      juce::MessageBoxIconType::NoIcon, this);
-    aw->addTextEditor ("name", proc.presets.currentName(), "Patch name");
-    aw->addButton ("Save", 1);
-    aw->addButton ("Cancel", 0);
+    if (id <= 0)
+        return;
 
-    aw->enterModalState (true,
-        juce::ModalCallbackFunction::create ([this, aw] (int result)
+    const int factoryCount = proc.getNumFactoryPatches();
+
+    if (id <= factoryCount)
+    {
+        proc.loadFactoryPatch (id - 1);
+        statusText = "LOADED  " + proc.getPatchName().toUpperCase();
+    }
+    else
+    {
+        const int index = id - factoryCount - 1;
+        if (index >= 0 && index < (int) userFiles.size())
         {
-            if (result == 1)
-                proc.presets.saveCurrent (aw->getTextEditorContents ("name"));
-        }), true);
+            if (proc.loadPatchFromFile (userFiles[(size_t) index]))
+                statusText = "LOADED  " + proc.getPatchName();
+            else
+                statusText = "COULD NOT LOAD PATCH";
+        }
+    }
+
+    canvas.setPatch (proc.getPatchCopy());
+    localRevision = proc.getPatchRevision();
+    refreshPresetBox();
+    repaint();
+}
+
+void ACNAModularEditor::savePatch()
+{
+    auto chooser = std::make_shared<juce::FileChooser> (
+        "Save patch", proc.patchDirectory().getChildFile (proc.getPatchName() + ".acnamod"),
+        "*.acnamod");
+
+    chooser->launchAsync (juce::FileBrowserComponent::saveMode
+                            | juce::FileBrowserComponent::canSelectFiles
+                            | juce::FileBrowserComponent::warnAboutOverwriting,
+        [this, chooser] (const juce::FileChooser& fc)
+        {
+            auto file = fc.getResult();
+            if (file.getFullPathName().isEmpty())
+                return;
+
+            file = file.withFileExtension (".acnamod");
+            if (proc.savePatchToFile (file))
+            {
+                proc.setPatchName (file.getFileNameWithoutExtension());
+                refreshPresetBox();
+                statusText = "SAVED  " + file.getFileName();
+                repaint();
+            }
+            else
+            {
+                statusText = "SAVE FAILED";
+                repaint();
+            }
+        });
+}
+
+void ACNAModularEditor::loadPatch()
+{
+    auto chooser = std::make_shared<juce::FileChooser> (
+        "Load patch", proc.patchDirectory(), "*.acnamod");
+
+    chooser->launchAsync (juce::FileBrowserComponent::openMode
+                            | juce::FileBrowserComponent::canSelectFiles,
+        [this, chooser] (const juce::FileChooser& fc)
+        {
+            auto file = fc.getResult();
+            if (! file.existsAsFile())
+                return;
+
+            if (proc.loadPatchFromFile (file))
+            {
+                canvas.setPatch (proc.getPatchCopy());
+                localRevision = proc.getPatchRevision();
+                refreshPresetBox();
+                statusText = "LOADED  " + file.getFileName();
+            }
+            else
+            {
+                statusText = "LOAD FAILED";
+            }
+            repaint();
+        });
 }
 
 //==============================================================================
@@ -180,135 +223,52 @@ void ACNAModularEditor::paint (juce::Graphics& g)
 {
     g.fillAll (theme::bg);
 
-    auto b = getLocalBounds().toFloat();
-    juce::ColourGradient wash (theme::panelAlt.withAlpha (0.65f), b.getCentreX(), b.getY(),
-                               theme::bg.withAlpha (0.0f), b.getCentreX(), b.getY() + 280.0f, false);
-    g.setGradientFill (wash);
-    g.fillRect (b);
+    g.setColour (theme::paper);
+    g.fillRect (0, 0, getWidth(), 56);
+    g.setColour (theme::ink);
+    g.fillRect (0, 54, getWidth(), 2);
 
-    g.setColour (theme::line);
-    g.fillRect (0.0f, 63.0f, b.getWidth(), 1.0f);
-
-    // brand
-    g.setColour (theme::ice);
-    g.fillRect (16, 14, 4, 36);
-    g.setColour (theme::ice);
-    g.setFont (theme::titleFont (8.5f));
-    g.drawText ("ACNA", 28, 11, 150, 11, juce::Justification::centredLeft, false);
-    g.setColour (theme::text);
-    g.setFont (theme::titleFont (22.0f));
-    g.drawText ("MODULAR", 28, 20, 210, 26, juce::Justification::centredLeft, false);
-    g.setColour (theme::textOff);
-    g.setFont (theme::titleFont (7.5f));
-    g.drawText ("SEMI-MODULAR POLYSYNTH", 29, 46, 210, 10, juce::Justification::centredLeft, false);
-
-    g.setColour (theme::textOff);
-    g.setFont (theme::titleFont (7.5f));
-    g.drawText ("PATCH", 246, 6, 80, 10, juce::Justification::centredLeft, false);
-
-    const int W = getWidth();
-    g.setColour (theme::textOff);
-    g.setFont (theme::titleFont (7.5f));
-    g.drawText ("TEMPO", W - 360, 10, 60, 10, juce::Justification::centredLeft, false);
-    g.setColour (theme::text);
-    g.setFont (theme::mono (15.0f));
-    g.drawText (juce::String (proc.hostBpm.load(), 1), W - 360, 22, 66, 18,
-                juce::Justification::centredLeft, false);
-    g.setColour (theme::textOff);
-    g.setFont (theme::font (7.5f));
-    g.drawText ("BPM", W - 298, 27, 28, 10, juce::Justification::centredLeft, false);
-
-    g.setColour (theme::textOff);
-    g.setFont (theme::titleFont (7.5f));
-    g.drawText ("OUTPUT", W - 172, 9, 80, 10, juce::Justification::centredLeft, false);
-
-    // signal-flow card
-    if (! signalArea.isEmpty())
-    {
-        theme::drawCard (g, signalArea.toFloat(), theme::ice, "SIGNAL FLOW", "SERIAL AUDIO PATH");
-
-        auto r = signalArea.reduced (14, 6);
-        r.removeFromTop (34);
-
-        static const char* names[6] = { "SOURCE", "FILTER", "SHAPER", "MOTION", "SPACE", "OUT" };
-        const juce::Colour cols[6] = { theme::ice, theme::coral, theme::lime,
-                                       theme::violet, theme::sand, theme::textDim };
-
-        const int gap = 8;
-        const int bw = (r.getWidth() - gap * 5) / 6;
-
-        for (int i = 0; i < 6; ++i)
-        {
-            auto box = juce::Rectangle<float> ((float) (r.getX() + i * (bw + gap)),
-                                               (float) r.getY(), (float) bw, 40.0f);
-            g.setColour (theme::inset);
-            g.fillRoundedRectangle (box, 5.0f);
-            g.setColour (cols[i].withAlpha (0.8f));
-            g.drawRoundedRectangle (box, 5.0f, 1.0f);
-
-            g.setColour (cols[i]);
-            g.setFont (theme::titleFont (8.0f));
-            g.drawText (names[i], box.toNearestInt(), juce::Justification::centred, false);
-
-            if (i < 5)
-            {
-                juce::Path arrow;
-                const float ax = box.getRight() + 2.0f;
-                const float ay = box.getCentreY();
-                arrow.addTriangle (ax, ay - 3.0f, ax, ay + 3.0f, ax + 4.0f, ay);
-                g.setColour (theme::lineStrong);
-                g.fillPath (arrow);
-            }
-        }
-
-        g.setColour (theme::textOff);
-        g.setFont (theme::mono (7.5f));
-        g.drawText ("8 VOICES  ·  12 ROUTES  ·  0 SAMPLES LATENCY",
-                    r.getX(), r.getY() + 48, r.getWidth(), 14,
-                    juce::Justification::centredLeft, false);
-    }
-
-    // keyboard card
-    auto kb = getLocalBounds().reduced (12, 0).removeFromBottom (108);
-    g.setColour (theme::panel);
-    g.fillRoundedRectangle (kb.toFloat(), 10.0f);
-    g.setColour (theme::line);
-    g.drawRoundedRectangle (kb.toFloat().reduced (0.5f), 10.0f, 1.0f);
-    g.setColour (theme::textOff);
+    g.setColour (theme::ink);
     g.setFont (theme::titleFont (8.0f));
-    g.drawText ("KEYBOARD  ·  C1 → C7  ·  MIDI IN", kb.getX() + 14, kb.getY() + 4, 300, 12,
+    g.drawText ("ACNA", 12, 9, 80, 10, juce::Justification::centredLeft, false);
+    g.setFont (theme::titleFont (18.0f));
+    g.drawText ("MODULAR / PATCH", 12, 18, 210, 22, juce::Justification::centredLeft, false);
+    g.setColour (theme::muted);
+    g.setFont (theme::font (6.8f));
+    g.drawText ("NODE PATCHER  ·  0.2", 13, 39, 190, 10, juce::Justification::centredLeft, false);
+
+    g.setColour (theme::muted);
+    g.setFont (theme::font (7.0f));
+    g.drawText ("PATCH", 220, 4, 60, 10, juce::Justification::centredLeft, false);
+    g.drawText ("MASTER", getWidth() - 222, 4, 80, 10, juce::Justification::centredLeft, false);
+    g.drawText ("OUT", getWidth() - 82, 4, 60, 10, juce::Justification::centredLeft, false);
+
+    g.setColour (theme::line);
+    g.fillRect (statusArea.getX(), statusArea.getY(), statusArea.getWidth(), 1);
+    g.setColour (theme::muted);
+    g.setFont (theme::font (7.0f));
+    auto text = statusText.isNotEmpty()
+        ? statusText
+        : "READY  ·  DRAG OUTPUT → INPUT TO PATCH  ·  RIGHT-CLICK TO ADD  ·  DEL REMOVES";
+    g.drawText (text, statusArea.reduced (12, 0), juce::Justification::centredLeft, true);
+
+    g.setColour (theme::paper);
+    g.fillRect (0, getHeight() - 94, getWidth(), 94);
+    g.setColour (theme::ink);
+    g.fillRect (0, getHeight() - 94, getWidth(), 1);
+    g.setColour (theme::muted);
+    g.setFont (theme::font (6.8f));
+    g.drawText ("KEYBOARD  C1 → C7  ·  MIDI IN", 14, getHeight() - 92, 300, 10,
                 juce::Justification::centredLeft, false);
 }
 
 void ACNAModularEditor::resized()
 {
     auto area = getLocalBounds();
-    area.removeFromTop (64);
-    area.reduce (12, 0);
+    area.removeFromTop (56);
 
-    const int W = getWidth();
-    prev.setBounds (246, 20, 24, 24);
-    presetBox.setBounds (276, 18, 270, 28);
-    next.setBounds (552, 20, 24, 24);
-    initBtn.setBounds (588, 20, 46, 24);
-    saveBtn.setBounds (640, 20, 50, 24);
-    loadBtn.setBounds (696, 20, 50, 24);
-
-    meter.setBounds (W - 170, 20, 82, 18);
-    master.setBounds (W - 66, 2, 48, 60);
-
-    auto moduleRow = area.removeFromTop (270);
-    const int gap = 8;
-    const int cardW = (moduleRow.getWidth() - gap * 4) / 5;
-    for (int i = 0; i < 5; ++i)
-    {
-        modules[(size_t) i]->setBounds (moduleRow.getX() + i * (cardW + gap),
-                                        moduleRow.getY(), cardW, moduleRow.getHeight());
-    }
-
-    area.removeFromTop (8);
-    auto keyboardArea = area.removeFromBottom (104);
-    keyboard.setBounds (keyboardArea.reduced (14, 6).withTrimmedTop (18));
+    auto keyboardArea = area.removeFromBottom (94);
+    keyboard.setBounds (keyboardArea.reduced (12, 6).withTrimmedTop (16));
 
     int whiteKeys = 0;
     for (int n = 24; n <= 96; ++n)
@@ -316,26 +276,37 @@ void ACNAModularEditor::resized()
             ++whiteKeys;
     keyboard.setKeyWidth ((float) keyboard.getWidth() / (float) juce::jmax (1, whiteKeys));
 
-    area.removeFromBottom (6);
+    statusArea = area.removeFromBottom (22);
 
-    const int patchW = area.getWidth() * 58 / 100;
-    auto leftCol = area.removeFromLeft (patchW);
-    area.removeFromLeft (8);
+    palette.setBounds (area.removeFromLeft (156));
+    canvas.setBounds (area);
 
-    patchBay.setBounds (leftCol.removeFromTop (300));
-    leftCol.removeFromTop (8);
-    signalArea = leftCol;
+    const int W = getWidth();
+    prev.setBounds (220, 19, 24, 24);
+    presetBox.setBounds (250, 17, 250, 26);
+    next.setBounds (504, 19, 24, 24);
+    initBtn.setBounds (538, 19, 46, 24);
+    saveBtn.setBounds (590, 19, 50, 24);
+    loadBtn.setBounds (646, 19, 50, 24);
 
-    modPanel.setBounds (area);
+    master.setBounds (W - 222, 24, 130, 18);
+    meter.setBounds (W - 82, 20, 56, 18);
 }
 
-//==============================================================================
 void ACNAModularEditor::timerCallback()
 {
     ++tick;
-    meterL = juce::jmax (proc.engine.peakLeft(), meterL * 0.82f);
-    meterR = juce::jmax (proc.engine.peakRight(), meterR * 0.82f);
+    meterL = juce::jmax (proc.engine.peakLeft(), meterL * 0.80f);
+    meterR = juce::jmax (proc.engine.peakRight(), meterR * 0.80f);
     meter.setLevels (meterL, meterR);
+
+    if (const int rev = proc.getPatchRevision(); rev != localRevision)
+    {
+        localRevision = rev;
+        canvas.setPatch (proc.getPatchCopy());
+        refreshPresetBox();
+        repaint();
+    }
 
     if (snapshotTick < 0)
     {

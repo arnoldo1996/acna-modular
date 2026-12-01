@@ -1,84 +1,105 @@
 # ACNA MODULAR — User Manual
 
-**Semi-modular polysynth.**
+**A node-and-cable modular synth.**
 
-Version 0.1.0 · VST3 + Standalone · Windows x64
+Version 0.2.0 · VST3 + Standalone · Windows x64
 
 ---
 
 ## 1. Install
 
-Run `ACNA_MODULAR_0.1.0_Setup.exe`, or unpack `ACNA_MODULAR_0.1.0_Windows_x64.zip`.
+Run `ACNA_MODULAR_0.2.0_Setup.exe`, or unpack `ACNA_MODULAR_0.2.0_Windows_x64.zip`.
 
 | What | Where |
 |------|-------|
 | VST3 | `C:\Program Files\Common Files\VST3\ACNA MODULAR.vst3` |
 | Standalone | `C:\Program Files\ACNA AUDIO\ACNA MODULAR\` |
-| User patches | `Documents\ACNA MODULAR\Presets` |
-
-If the DAW does not list the plugin, rescan VST3 folders.
+| Patches | `Documents\ACNA MODULAR\Patches` |
 
 ---
 
 ## 2. First sound
 
-1. Insert **ACNA MODULAR** on an instrument track.
-2. Load **Glass Garden** from the patch menu.
-3. Play the on-screen keyboard or a MIDI controller.
-4. Turn **MOTION → MIX** up for chorus, or **SPACE → MIX** for reverb.
-5. Open **PATCH BAY** routes to taste.
+1. Insert **ACNA MODULAR** on an instrument track (or open the standalone).
+2. The default patch is already wired: KEY → VCO → VCF → VCA → OUTPUT, with ADSR → VCA CV and
+   LFO → VCF CUTOFF.
+3. Play the keyboard at the bottom or send MIDI.
 
-The Init patch is a clean ABYSS → LP 24 → VCA sound with three default modulation routes.
+If you hear nothing, the signal path is broken. Check that **VCO OUT** reaches **VCF IN**,
+**VCF OUT** reaches **VCA IN**, and **VCA OUT** reaches **OUTPUT IN**.
 
 ---
 
-## 3. The five blocks
+## 3. Building a patch
 
-```
-SOURCE → FILTER → SHAPER → MOTION → SPACE
-```
+### Add a module
 
-| Block | What to try |
+- Click a row in **ADD MODULE** on the left, or
+- Right-click an empty part of the canvas and choose a module.
+
+### Patch a cable
+
+Drag from an **output jack** (right edge of a node) to an **input jack** (left edge). Red is audio,
+blue is CV, green is gate. A cable that creates a loop or joins the wrong signal type is rejected.
+
+### Move, edit, remove
+
+| Action | Gesture |
 |---|---|
-| **SOURCE** | ABYSS for wavetable movement, FRACTURE for FM bells, MUTANT for wide saws, NOISE for texture |
-| **FILTER** | LP 24 for classic subtractive; BP 12 with high resonance for formants |
-| **SHAPER** | FOLD for harmonics; CRUSH for lo-fi; TAPE for saturation |
-| **MOTION** | CHORUS for width; PHASER for sweep; FLANGER for jet; PARTICLE for grain clouds |
-| **SPACE** | DELAY for rhythm; REVERB for size; RESONATOR for tuned tails; WIDTH for mid/side |
-
-Each block's four knobs relabel when you change its type.
-
----
-
-## 4. Patch bay
-
-Each row routes a **source** to a **destination** with a bipolar **depth**.
-
-- Sources: LFO 1/2, ENV 1/2, Velocity, Mod Wheel, Key Track, Random, None.
-- Destinations: Pitch, Shape, Cutoff, Resonance, Shaper, Amp, Pan, None.
-- Negative depth inverts the movement.
-- The default patch uses ENV 2 → Cutoff, LFO 1 → Pitch and Velocity → Amp.
-
-The cable colour matches the source. Unused rows show NONE/NONE.
+| Move a node | Drag its header or empty body |
+| Change a value | Drag a parameter bar |
+| Cycle a waveform / mode | Click the boxed value |
+| Select | Click a node or cable |
+| Delete | Select and press Delete, or right-click |
+| Close menu | Esc |
 
 ---
 
-## 5. Envelopes and LFOs
+## 4. Modules
 
-- **ENV 1** is the amplitude envelope and also a modulation source.
-- **ENV 2** is a dedicated modulation envelope.
-- **LFO 1/2** free-run with Sine, Triangle, Saw, Square or Random shapes.
-- **Glide** smooths pitch between notes.
+| Module | Use |
+|---|---|
+| **KEY** | Pitch, gate and velocity from MIDI; glide |
+| **VCO** | Sine/saw/square/triangle oscillator with pitch and FM inputs |
+| **NOISE** | Pitched noise source |
+| **VCF** | LP/HP/BP filter with cutoff and resonance CV |
+| **VCA** | Audio amplifier with CV control |
+| **ADSR** | Envelope from a gate |
+| **LFO** | Free-running modulation source |
+| **ATT** | Attenuverter/offset for CV |
+| **MIX 4** | Four-input audio mixer |
+| **DELAY** | 30 ms–1.2 s delay |
+| **REVERB** | Four-line reverb |
+| **OUTPUT** | Level and pan; only this node reaches the speakers |
+
+Detailed parameters are in `docs/02-modules.md`.
+
+---
+
+## 5. A simple patch
+
+```
+KEY PITCH ──▶ VCO PITCH
+VCO OUT   ──▶ VCF IN
+VCF OUT   ──▶ VCA IN
+VCA OUT   ──▶ OUTPUT IN
+
+KEY GATE  ──▶ ADSR GATE
+ADSR ENV  ──▶ VCA CV
+
+LFO CV    ──▶ VCF CUTOFF
+```
+
+Try ATT between LFO and CUTOFF to scale the movement. Add a second VCO into MIX 4 for a thicker
+voice. Add DELAY before OUTPUT for space.
 
 ---
 
 ## 6. Patches
 
-- 8 factory patches: Init, Glass Garden, Iron Root, Noise Bloom, FM Bell, Tape Dusk, Prism Lead,
-  Submerge.
-- `SAVE` writes a `.acnamod` file; `LOAD` opens one.
-- The host project stores the full plugin state.
-- `INIT` returns to the default patch.
+- **Factory:** Init Patch, Classic Lead, Percussion, Drone.
+- **User:** `SAVE` writes a `.acnamod` file; `LOAD` opens one.
+- The host project stores the whole graph and the master level.
 
 ---
 
@@ -86,15 +107,15 @@ The cable colour matches the source. Unused rows show NONE/NONE.
 
 | Problem | Fix |
 |---|---|
-| No sound | Check master, amp envelope, filter cutoff and that a source is selected |
-| No movement | Check route depth and that source/destination are not NONE |
-| Clicks on note changes | Increase attack or enable glide |
-| DAW cannot see the plugin | Rescan VST3s; confirm the bundle is in the shared VST3 folder |
-| Patch missing after reinstall | User patches live in Documents and are not removed |
+| No sound | Trace the cables to OUTPUT; check the VCA CV source and ADSR sustain |
+| Cable will not connect | Audio and CV ports are not interchangeable; check the port types |
+| Cable disappears | An input accepts one cable; the new cable replaces the old one |
+| Delay/reverb silent | Raise MIX; check the audio cable reaches the node |
+| Patch lost | Save a `.acnamod`; host state stores it too |
 
 ---
 
 ## 8. Uninstall
 
-Windows Settings → Apps → **ACNA MODULAR** → Uninstall, or use the Start-menu shortcut.
-User patches in `Documents\ACNA MODULAR` are kept.
+Windows Settings → Apps → **ACNA MODULAR** → Uninstall. User patches in
+`Documents\ACNA MODULAR` are kept.

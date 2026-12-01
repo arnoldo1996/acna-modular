@@ -1,88 +1,65 @@
 # 01 — Architecture
 
-## 1. Signal path
+## 1. Graph model
 
-```
-MIDI / on-screen keyboard
-        │
-        ▼
-  8 × Voice
-  ┌──────────────────────────────────────────────┐
-  │ SOURCE → FILTER → SHAPER → AMP → PAN         │
-  │    ▲        ▲        ▲                        │
-  │    └── 12-route modulation matrix ───────────┘│
-  └──────────────────────────────────────────────┘
-        │  stereo sum
-        ▼
-   MOTION (global) → SPACE (global) → master → out
+`Patch` is a set of nodes and typed connections:
+
+```cpp
+struct PatchNode { int id; NodeType type; float x, y; float params[8]; };
+struct PatchConnection { int from, fromPort, to, toPort; };
 ```
 
-The voice chain is per-note. MOTION and SPACE run once on the summed stereo signal, which keeps
-the cost predictable and lets modulation target per-voice parameters.
+- Ports are **audio** or **CV** (gate is a CV). A connection must join matching types.
+- An output can fan out; an input accepts one cable.
+- Connections that would create a cycle are rejected with a depth-first reachability check.
+- A topological order is rebuilt on every change; evaluation follows that order.
 
-## 2. Classes
+## 2. Audio thread
 
-| File | Responsibility |
-|---|---|
-| `Source/DSP/Engine.h/.cpp` | Voice, oscillators, filter, shaper, LFO, motion, space, routing |
-| `Source/Core/Params.h/.cpp` | Parameter IDs, APVTS layout, engine snapshot |
-| `Source/Core/PresetManager.*` | Factory/user patches, `.acnamod` files |
-| `Source/Plugin/PluginProcessor.*` | Host glue, MIDI keyboard state, state save/load |
-| `Source/Plugin/PluginEditor.*` | Layout, preset bar, signal-flow card, keyboard |
-| `Source/UI/ModuleCard.*` | One swappable block with type picker and four knobs |
-| `Source/UI/PatchBay.*` | 12 routes, cables, depth sliders |
-| `Source/UI/ModPanel.*` | 2 LFOs and 2 ADSR envelopes |
+The processor keeps the editable patch on the message thread and publishes an immutable
+`std::shared_ptr<const Patch>` to the engine. `processBlock` takes one snapshot per block, so the
+graph never changes mid-buffer.
 
-## 3. Voice
+Per sample:
 
-`Voice::start()` resets phase state when free, records velocity and a per-note random value, and
-triggers both envelopes. `Voice::render()` runs per sample:
+1. Consume MIDI events at their sample positions.
+2. Update the monophonic note stack and glide.
+3. For each node in topological order, gather its input ports from upstream outputs and process.
+4. OUTPUT nodes accumulate into the stereo mix.
+5. Apply the master gain from the host parameter.
 
-1. Advance amp and mod envelopes.
-2. Smooth glide toward the target note.
-3. Evaluate the 12 routes into a `ModValues` struct.
-4. Render the selected source at the modulated pitch.
-5. Apply the SVF filter, shaper, amp envelope and pan.
+## 3. Node state
 
-Envelope and LFO rates are updated once per block. The modulation matrix is evaluated per sample
-so audio-rate movement is smooth.
+State that must survive graph edits is indexed by node id in a fixed `NodeState[128]` table:
 
-## 4. Engine
+- oscillator phase
+- envelope
+- filter memory
+- delay/reverb buffers
+- gate history and smoothing state
 
-- 8 fixed voices with round-robin stealing.
-- MIDI events are copied into a small vector and consumed at their sample positions.
-- The global LFOs free-run; they are not host-synced in 0.1.
-- `MOTION` and `SPACE` use preallocated buffers from `prepare()`.
-- No allocation occurs in `processBlock`.
+When the node type changes, its state is reconfigured on the message thread before the new patch
+is published.
 
-## 5. Modulation
+## 4. Note handling
 
-```
-source value × depth/100 → destination offset
-```
+`KEY` nodes read a shared monophonic note state: last-note priority, velocity, gate and glide.
+Multiple KEY nodes are legal and all output the same performance data. If there is no KEY node,
+the graph can still run as a drone (for example with the VCA CV amount at zero).
 
-Destinations accumulate before being clamped:
+## 5. Threading and allocation
 
-| Destination | Effect |
-|---|---|
-| Pitch | ±24 semitones |
-| Shape | source morph / FM / detune / noise colour |
-| Cutoff | ±4 octaves |
-| Resonance | additive, clamped 0–1 |
-| Shaper | additive, clamped 0–1 |
-| Amp | multiplicative trim around 1.0 |
-| Pan | additive, clamped −1…+1 |
+- All audio buffers are allocated in `prepare()` or when a new patch is published.
+- No file I/O, locks or UI calls on the audio thread.
+- `ScopedNoDenormals` is active.
+- The patch snapshot is swapped atomically; node state is ordinary audio-thread-owned memory.
 
-`NONE` is a valid source/destination so unused routes are silent.
+## 6. State and files
 
-## 6. State
+State is a `STATE` ValueTree containing:
 
-`APVTS` stores every parameter. Host state also carries the current preset name. User patches are
-XML `.acnamod` files written to `Documents\ACNA MODULAR\Presets`.
+- host `PARAMETERS` (master gain)
+- the `PATCH` graph
+- current patch name
 
-## 7. Real-time contract
-
-- All buffers allocated in `prepare()`.
-- `MidiBuffer` iteration does not allocate beyond a small local vector.
-- No locks, file I/O or UI calls from the audio thread.
-- `ScopedNoDenormals` is active in `processBlock`.
+User patches are XML `.acnamod` files in `Documents\ACNA MODULAR\Patches`.

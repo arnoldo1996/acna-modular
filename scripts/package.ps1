@@ -11,7 +11,7 @@ $root      = Split-Path -Parent $PSScriptRoot
 $build     = Join-Path $root 'build'
 $dist      = Join-Path $root 'dist'
 $stage     = Join-Path $build 'package'
-$version   = '0.1.0'
+$version   = '0.2.0'
 $product   = 'ACNA MODULAR'
 $vst3Name  = 'ACNA MODULAR.vst3'
 

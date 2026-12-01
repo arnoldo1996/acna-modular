@@ -1,83 +1,94 @@
-# 02 — Module Reference
+# 02 — Node Reference
 
-## 1. SOURCE
+Every node has typed ports. Cables must join audio to audio or CV to CV.
 
-| Type | Controls | Character |
+## KEY
+
+| Port | Direction | Type |
 |---|---|---|
-| **ABYSS** | Tune, Morph, Sub, Noise | Sine → saw → square morph with sub and noise texture. The default wavetable voice. |
-| **FRACTURE** | Tune, FM Depth, Ratio, Feedback | Two-operator FM bell/percussion; feedback adds edge. |
-| **MUTANT** | Tune, Detune, Sub, Mix | Three detuned saws plus sub. Detune is bipolar around the root. |
-| **NOISE** | Tune, Colour, Resonance, Level | Pitched noise bed; Colour moves from low-passed to high-passed noise. |
+| PITCH | out | CV (1 V/oct, C4 = 0) |
+| GATE | out | CV |
+| VEL | out | CV |
 
-Tune is in semitones, ±24. All sources track the note and the modulation matrix.
+Control: **GLIDE** (0–0.5 s). Last-note priority. The gate is high while any note is held.
 
-## 2. FILTER
+## VCO
 
-Five modes: **LP 12**, **LP 24**, **HP 12**, **HP 24**, **BP 12**.
-
-| Control | Range | Notes |
+| Port | Direction | Type |
 |---|---|---|
-| Cutoff | 20 Hz – 20 kHz | Modulated in octaves |
-| Resonance | 0–1 | Q 0.5–15.5 |
-| Drive | 0–1 | Pre-filter tanh, up to +18 dB of drive |
-| Mix | 0–1 | Dry/wet |
+| PITCH | in | CV |
+| FM | in | CV |
+| OUT | out | Audio |
 
-24 dB modes cascade two TPT SVF stages.
+Controls: **WAVE** (sine, saw, square, triangle), **TUNE** (±24 st), **FINE** (±100 cents),
+**LEVEL**. Pitch follows 1 V/oct; FM adds linear phase deviation.
 
-## 3. SHAPER
+## NOISE
 
-| Type | Behaviour |
-|---|---|
-| **CLEAN** | Unity; useful when the source and filter are enough |
-| **FOLD** | Sine wavefolder with drive |
-| **CRUSH** | Bit depth and sample-rate reduction |
-| **TAPE** | Soft saturation, tone control and bias |
+Audio out. **COLOR** moves from a low-passed noise floor to a brighter noise band.
 
-Controls: Amount, Tone, Bias, Mix. Bias is centred at 50 %.
+## VCF
 
-## 4. MOTION
-
-| Type | Behaviour |
-|---|---|
-| **CHORUS** | Modulated stereo delay, 12–20 ms |
-| **PHASER** | Four-stage all-pass phaser |
-| **FLANGER** | Short modulated delay with feedback |
-| **PARTICLE** | Eight-grain cloud over a 2 s buffer |
-
-Controls: Rate, Depth, Feedback, Mix. Rate is 0.05–20 Hz; PARTICLE uses it as a grain-density
-multiplier.
-
-## 5. SPACE
-
-| Type | Behaviour |
-|---|---|
-| **DELAY** | Stereo delay, 50 ms–1.5 s, tone damping |
-| **REVERB** | Four-line FDN with size, decay and damping |
-| **RESONATOR** | Three tuned combs at root, fifth and octave |
-| **WIDTH** | Mid/side width control |
-
-Controls: Time, Feedback, Tone, Mix. Labels change with type (SIZE/DECAY/DAMP for reverb,
-TUNE/DECAY for resonator, WIDTH for width).
-
-## 6. Envelopes
-
-| Envelope | Controls | Use |
+| Port | Direction | Type |
 |---|---|---|
-| **ENV 1** | A, D, S, R | Amplitude; also a modulation source |
-| **ENV 2** | A, D, S, R | Dedicated modulation envelope |
+| IN | in | Audio |
+| CUTOFF | in | CV |
+| RES | in | CV |
+| OUT | out | Audio |
 
-Ranges: attack/decay/release 1 ms – 8 s (release to 12 s), sustain 0–100 %.
+Controls: **MODE** (LP, HP, BP), **CUTOFF** (30 Hz–18 kHz), **RES**, **DRIVE**.
+Cutoff CV is 4 octaves per unit; resonance CV is additive.
 
-## 7. LFOs
+## VCA
 
-Two free-running LFOs with **Sine, Triangle, Saw, Square, Random** shapes, 0.01–20 Hz.
+| Port | Direction | Type |
+|---|---|---|
+| IN | in | Audio |
+| CV | in | CV |
+| OUT | out | Audio |
 
-## 8. Patch bay
+Controls: **LEVEL**, **CV AMT**. At CV AMT 100 % the input is gated by CV; at 0 % the VCA is open.
 
-12 routes. Each has a source, destination and bipolar depth.
+## ADSR
 
-**Sources:** LFO 1, LFO 2, ENV 1, ENV 2, Velocity, Mod Wheel, Key Track, Random, None.
+Gate in, envelope CV out. Controls: **A**, **D**, **S**, **R** (1 ms–5/8 s). The envelope retriggers
+on a rising gate and releases on a falling gate.
 
-**Destinations:** Pitch, Shape, Cutoff, Resonance, Shaper, Amp, Pan, None.
+## LFO
 
-Default routes: ENV 2 → Cutoff (+35), LFO 1 → Pitch (+5), Velocity → Amp (+25).
+CV out. Controls: **RATE** (0.02–30 Hz), **SHAPE** (sine, triangle, saw, square, random),
+**DEPTH** (0–1).
+
+## ATT
+
+CV in, CV out. **AMOUNT** is bipolar (−100…+100 %); **OFFSET** is bipolar. Useful for scaling an
+LFO or adding a constant offset to a CV path.
+
+## MIX 4
+
+Four audio inputs (A–D) and one audio out. Each input has a level control. The sum is scaled to
+avoid clipping.
+
+## DELAY
+
+Audio in/out. **TIME** (30 ms–1.2 s), **FEEDBACK**, **MIX**.
+
+## REVERB
+
+Audio in/out. **SIZE**, **DAMP**, **MIX**. Four feedback delay lines.
+
+## OUTPUT
+
+Audio in. **LEVEL**, **PAN**. Multiple OUTPUT nodes sum; only nodes connected to OUTPUT are heard.
+
+## Default patch
+
+```
+KEY PITCH → VCO PITCH
+KEY GATE  → ADSR GATE
+VCO OUT   → VCF IN
+VCF OUT   → VCA IN
+ADSR ENV  → VCA CV
+LFO CV    → VCF CUTOFF
+VCA OUT   → OUTPUT IN
+```

@@ -1,11 +1,13 @@
 #include <juce_audio_basics/juce_audio_basics.h>
 #include <cmath>
 #include <iostream>
+#include <memory>
 #include "DSP/Engine.h"
+#include "DSP/Patch.h"
 
 using namespace acna::modular;
 
-static bool blockIsFinite (const juce::AudioBuffer<float>& b)
+static bool finite (const juce::AudioBuffer<float>& b)
 {
     for (int c = 0; c < b.getNumChannels(); ++c)
         for (int i = 0; i < b.getNumSamples(); ++i)
@@ -14,158 +16,122 @@ static bool blockIsFinite (const juce::AudioBuffer<float>& b)
     return true;
 }
 
-static float peakOf (const juce::AudioBuffer<float>& b)
+static float runPatch (Engine& engine, Patch patch, int blocks, bool note)
 {
-    return b.getMagnitude (0, b.getNumSamples());
+    engine.reset();
+    engine.setPatch (std::make_shared<Patch> (std::move (patch)));
+    engine.prepare (48000.0, 512);
+
+    juce::AudioBuffer<float> buffer (2, 512);
+    juce::MidiBuffer midi;
+    if (note)
+        midi.addEvent (juce::MidiMessage::noteOn (1, 60, 0.8f), 0);
+
+    float peak = 0.0f;
+    for (int i = 0; i < blocks; ++i)
+    {
+        buffer.clear();
+        if (i > 0) midi.clear();
+        engine.process (buffer, midi, 120.0);
+        if (! finite (buffer))
+            return -1.0f;
+        peak = juce::jmax (peak, buffer.getMagnitude (0, buffer.getNumSamples()));
+    }
+    return peak;
 }
 
 int main()
 {
-    constexpr double sr = 48000.0;
-    constexpr int blockSize = 512;
-
     Engine engine;
-    engine.prepare (sr, blockSize);
-
-    EngineParams p;
-    p.ampAttack = 0.002f;
-    p.ampDecay = 0.25f;
-    p.ampSustain = 0.8f;
-    p.ampRelease = 0.2f;
-    p.modAttack = 0.001f;
-    p.modDecay = 0.3f;
-    p.modSustain = 0.0f;
-    p.modRelease = 0.2f;
-    p.master = 0.8f;
-
     bool ok = true;
-    auto fail = [&ok] (const juce::String& msg)
-    {
-        std::cout << "  [fail] " << msg << "\n";
-        ok = false;
-    };
 
-    auto render = [&] (int note, int blocks, float& peak)
-    {
-        juce::AudioBuffer<float> buffer (2, blockSize);
-        juce::MidiBuffer midi;
-        midi.addEvent (juce::MidiMessage::noteOn (1, note, 0.8f), 0);
-        peak = 0.0f;
+    std::cout << "ACNA MODULAR — node graph tests\n";
 
-        for (int b = 0; b < blocks; ++b)
+    for (int i = 0; i < numFactoryPatches(); ++i)
+    {
+        const float peak = runPatch (engine, makeFactoryPatch (i), 12, true);
+        if (peak < 1.0e-4f)
         {
-            buffer.clear();
-            if (b > 0) midi.clear();
-            engine.process (buffer, midi, 120.0);
-            if (! blockIsFinite (buffer)) { fail ("non-finite output"); return; }
-            peak = juce::jmax (peak, peakOf (buffer));
+            std::cout << "  [fail] factory " << factoryPatchName (i) << " peak " << peak << "\n";
+            ok = false;
         }
-    };
-
-    std::cout << "ACNA MODULAR — engine tests\n";
-
-    for (int type = 0; type < kNumSources; ++type)
-    {
-        engine.reset();
-        p.sourceType = type;
-        p.sourceShape = 0.45f;
-        p.filterCutoff = 2400.0f;
-        p.filterRes = 0.3f;
-        p.filterMix = 1.0f;
-        p.motionMix = 0.0f;
-        p.spaceMix = 0.0f;
-        engine.setParams (p);
-
-        float peak = 0.0f;
-        render (60, 8, peak);
-        if (peak < 1.0e-4f) fail ("silent source " + juce::String (kSourceNames[type]));
-        std::cout << "  [ok] source " << kSourceNames[type] << " peak " << peak << "\n";
-        engine.allNotesOff();
+        else
+        {
+            std::cout << "  [ok] factory " << factoryPatchName (i) << " peak " << peak << "\n";
+        }
     }
 
-    for (int type = 0; type < kNumFilters; ++type)
+    // Every node type in one finite chain: noise -> att -> delay -> reverb -> mix -> out
+    Patch fx;
+    const int key = fx.addNode (NodeType::key, 20, 20);
+    const int noise = fx.addNode (NodeType::noise, 200, 20);
+    const int att = fx.addNode (NodeType::att, 380, 20);
+    const int dly = fx.addNode (NodeType::delay, 560, 20);
+    const int rev = fx.addNode (NodeType::reverb, 740, 20);
+    const int mix = fx.addNode (NodeType::mix4, 920, 20);
+    const int vcf = fx.addNode (NodeType::vcf, 1100, 20);
+    const int vca = fx.addNode (NodeType::vca, 1300, 20);
+    const int out = fx.addNode (NodeType::output, 1500, 20);
+    const int lfo = fx.addNode (NodeType::lfo, 380, 260);
+
+    fx.connect (key, 1, vca, 1);
+    fx.connect (noise, 0, dly, 0);
+    fx.connect (dly, 0, rev, 0);
+    fx.connect (rev, 0, mix, 0);
+    fx.connect (mix, 0, vcf, 0);
+    fx.connect (vcf, 0, vca, 0);
+    fx.connect (vca, 0, out, 0);
+    fx.connect (lfo, 0, att, 0);
+    fx.connect (att, 0, vcf, 1);
+
+    const float fxPeak = runPatch (engine, fx, 20, true);
+    if (fxPeak < 1.0e-4f)
     {
-        engine.reset();
-        p.sourceType = 0;
-        p.filterType = type;
-        p.filterCutoff = 1500.0f;
-        p.filterRes = 0.92f;
-        p.filterDrive = 0.5f;
-        p.motionMix = 0.0f;
-        p.spaceMix = 0.0f;
-        engine.setParams (p);
-        float peak = 0.0f;
-        render (55, 8, peak);
-        std::cout << "  [ok] filter " << kFilterNames[type] << "\n";
-        engine.allNotesOff();
+        std::cout << "  [fail] full node chain peak " << fxPeak << "\n";
+        ok = false;
+    }
+    else
+    {
+        std::cout << "  [ok] full node chain peak " << fxPeak << "\n";
     }
 
-    for (int type = 0; type < kNumShapers; ++type)
+    // Cycle rejection
+    Patch cycle = makeInitPatch();
+    const auto* vcfNode = cycle.findNode (cycle.nodes[2].id);
+    const auto* vcaNode = cycle.findNode (cycle.nodes[3].id);
+    if (vcfNode != nullptr && vcaNode != nullptr)
     {
-        engine.reset();
-        p.filterType = 1;
-        p.filterRes = 0.2f;
-        p.shaperType = type;
-        p.shaperAmount = 0.7f;
-        p.shaperMix = 1.0f;
-        p.motionMix = 0.0f;
-        p.spaceMix = 0.0f;
-        engine.setParams (p);
-        float peak = 0.0f;
-        render (60, 6, peak);
-        std::cout << "  [ok] shaper " << kShaperNames[type] << "\n";
-        engine.allNotesOff();
+        if (cycle.connect (vcaNode->id, 0, vcfNode->id, 0))
+        {
+            std::cout << "  [fail] cycle was accepted\n";
+            ok = false;
+        }
+        else
+        {
+            std::cout << "  [ok] cycle rejected\n";
+        }
     }
 
-    for (int type = 0; type < kNumMotions; ++type)
+    // Serialisation round trip
+    const auto tree = fx.toValueTree();
+    const auto restored = Patch::fromValueTree (tree);
+    if (restored.nodes.size() != fx.nodes.size()
+        || restored.connections.size() != fx.connections.size())
     {
-        engine.reset();
-        p.shaperType = 0;
-        p.motionType = type;
-        p.motionMix = 0.7f;
-        p.motionDepth = 0.8f;
-        p.motionRate = 4.0f;
-        p.spaceMix = 0.0f;
-        engine.setParams (p);
-        float peak = 0.0f;
-        render (60, 8, peak);
-        std::cout << "  [ok] motion " << kMotionNames[type] << "\n";
-        engine.allNotesOff();
+        std::cout << "  [fail] state round trip\n";
+        ok = false;
     }
-
-    for (int type = 0; type < kNumSpaces; ++type)
+    else
     {
-        engine.reset();
-        p.motionMix = 0.0f;
-        p.spaceType = type;
-        p.spaceMix = 0.8f;
-        p.spaceTime = 0.6f;
-        p.spaceFeedback = 0.5f;
-        engine.setParams (p);
-        float peak = 0.0f;
-        render (60, 10, peak);
-        std::cout << "  [ok] space " << kSpaceNames[type] << "\n";
-        engine.allNotesOff();
+        std::cout << "  [ok] state round trip\n";
     }
-
-    // Modulation matrix sanity: LFO -> cutoff and envelope -> pitch.
-    engine.reset();
-    p.spaceMix = 0.0f;
-    p.motionMix = 0.0f;
-    p.routes[0] = { 0, 2, 60.0f };
-    p.routes[1] = { 3, 0, 40.0f };
-    engine.setParams (p);
-    float peak = 0.0f;
-    render (48, 10, peak);
-    std::cout << "  [ok] modulation matrix\n";
-    engine.allNotesOff();
 
     if (ok)
     {
-        std::cout << "\nALL ENGINE TESTS PASSED\n";
+        std::cout << "\nALL NODE GRAPH TESTS PASSED\n";
         return 0;
     }
 
-    std::cout << "\nENGINE TESTS FAILED\n";
+    std::cout << "\nNODE GRAPH TESTS FAILED\n";
     return 1;
 }
