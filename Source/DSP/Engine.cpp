@@ -221,6 +221,7 @@ struct Engine::Impl
     NodeState states[128];
     std::atomic<std::shared_ptr<const Patch>> patch;
     std::atomic<float> peakL { 0.0f }, peakR { 0.0f };
+    juce::SpinLock stateLock;
 
     std::vector<int> held;
     int currentNote = 60;
@@ -237,6 +238,7 @@ struct Engine::Impl
 
     void setPatch (std::shared_ptr<const Patch> p)
     {
+        const juce::SpinLock::ScopedLockType lock (stateLock);
         if (p != nullptr)
             configurePatch (*p);
         patch.store (std::move (p));
@@ -253,6 +255,7 @@ struct Engine::Impl
 
     void reset()
     {
+        const juce::SpinLock::ScopedLockType lock (stateLock);
         for (auto& s : states) s.reset();
         held.clear();
         gate = false;
@@ -668,6 +671,7 @@ struct Engine::Impl
 
     void process (juce::AudioBuffer<float>& buffer, const juce::MidiBuffer& midi)
     {
+        const juce::SpinLock::ScopedLockType lock (stateLock);
         const int numSamples = buffer.getNumSamples();
         auto* outL = buffer.getWritePointer (0);
         auto* outR = buffer.getNumChannels() > 1 ? buffer.getWritePointer (1) : outL;
