@@ -67,7 +67,7 @@ juce_add_plugin(ACNA_MODULAR
     COMPANY_NAME "ACNA Audio"
     BUNDLE_ID "audio.acna.modular"
     PLUGIN_MANUFACTURER_CODE Acna
-    PLUGIN_CODE Mdul
+    PLUGIN_CODE AcMd
     FORMATS VST3 Standalone
     PRODUCT_NAME "ACNA MODULAR"
     DESCRIPTION "Node modular instrument"
@@ -79,14 +79,16 @@ juce_add_plugin(ACNA_MODULAR
     COPY_PLUGIN_AFTER_BUILD FALSE
     PLUGIN_CATEGORY "Instrument"
     VST3_CATEGORIES "Instrument"
-)
+    ICON_BIG "${CMAKE_CURRENT_SOURCE_DIR}/Assets/acna-icon.png"
+    ICON_SMALL "${CMAKE_CURRENT_SOURCE_DIR}/Assets/acna-icon.png"
+    )
 configure_modular_target(ACNA_MODULAR)
 
 juce_add_plugin(ACNA_MODULAR_FX
     COMPANY_NAME "ACNA Audio"
     BUNDLE_ID "audio.acna.modularfx"
     PLUGIN_MANUFACTURER_CODE Acna
-    PLUGIN_CODE Mdfx
+    PLUGIN_CODE AcMf
     FORMATS VST3 Standalone
     PRODUCT_NAME "ACNA MODULAR FX"
     DESCRIPTION "Node modular effect processor"
@@ -98,7 +100,9 @@ juce_add_plugin(ACNA_MODULAR_FX
     COPY_PLUGIN_AFTER_BUILD FALSE
     PLUGIN_CATEGORY "Fx"
     VST3_CATEGORIES "Fx"
-)
+    ICON_BIG "${CMAKE_CURRENT_SOURCE_DIR}/Assets/acna-icon.png"
+    ICON_SMALL "${CMAKE_CURRENT_SOURCE_DIR}/Assets/acna-icon.png"
+    )
 configure_modular_target(ACNA_MODULAR_FX)
 target_compile_definitions(ACNA_MODULAR_FX PUBLIC ACNA_MODULAR_FX=1)
 

@@ -82,7 +82,7 @@ An output can fan out to many inputs; each input takes one cable. Cycles are rej
 - **Edit:** drag a parameter bar; click a waveform/mode box to cycle it.
 - **Remove:** select a node or cable and press Delete; right-click also works.
 - **Presets:** five factory patches plus user `.acnamod` files in
-  `Documents\ACNA MODULAR\Patches`.
+  `Documents\ACNA Audio\MODULAR\Patches`.
 
 ![Classic Lead patch](docs/images/classic.png)
 
@@ -113,9 +113,9 @@ dist\ACNA_MODULAR_0.5.0_Setup.exe
 |------|-------|
 | Instrument VST3 | `C:\Program Files\Common Files\VST3\ACNA MODULAR.vst3` |
 | FX VST3 | `C:\Program Files\Common Files\VST3\ACNA MODULAR FX.vst3` |
-| Instrument standalone | `C:\Program Files\ACNA AUDIO\ACNA MODULAR\ACNA MODULAR.exe` |
-| FX standalone | `C:\Program Files\ACNA AUDIO\ACNA MODULAR\ACNA MODULAR FX.exe` |
-| Patches | `Documents\ACNA MODULAR\Patches` |
+| Instrument standalone | `C:\Program Files\ACNA Audio\ACNA MODULAR\ACNA MODULAR.exe` |
+| FX standalone | `C:\Program Files\ACNA Audio\ACNA MODULAR\ACNA MODULAR FX.exe` |
+| Patches | `Documents\ACNA Audio\MODULAR\Patches` |
 
 Portable ZIP: `dist\ACNA_MODULAR_0.5.0_Windows_x64.zip`.
 

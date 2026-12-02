@@ -62,4 +62,4 @@ State is a `STATE` ValueTree containing:
 - the `PATCH` graph
 - current patch name
 
-User patches are XML `.acnamod` files in `Documents\ACNA MODULAR\Patches`.
+User patches are XML `.acnamod` files in `Documents\ACNA Audio\MODULAR\Patches`.

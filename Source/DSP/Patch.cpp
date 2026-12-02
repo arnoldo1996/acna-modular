@@ -1,5 +1,7 @@
 #include "DSP/Patch.h"
 
+#include "AcnaUserPaths.h"
+
 #include <algorithm>
 #include <cmath>
 #include <unordered_map>
@@ -644,12 +646,7 @@ Patch makeFactoryPatch (int index)
 
 juce::File factoryPatchDirectory()
 {
-    auto dir = juce::File::getSpecialLocation (juce::File::userDocumentsDirectory)
-                   .getChildFile ("ACNA MODULAR")
-                   .getChildFile ("Patches");
-    if (! dir.exists())
-        dir.createDirectory();
-    return dir;
+    return acna::userpaths::patches ("MODULAR");
 }
 
 } // namespace acna::modular

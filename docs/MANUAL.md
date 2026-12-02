@@ -14,8 +14,8 @@ Run `ACNA_MODULAR_0.2.0_Setup.exe`, or unpack `ACNA_MODULAR_0.2.0_Windows_x64.zi
 |------|-------|
 | Instrument VST3 | `C:\Program Files\Common Files\VST3\ACNA MODULAR.vst3` |
 | FX VST3 | `C:\Program Files\Common Files\VST3\ACNA MODULAR FX.vst3` |
-| Standalones | `C:\Program Files\ACNA AUDIO\ACNA MODULAR\` |
-| Patches | `Documents\ACNA MODULAR\Patches` |
+| Standalones | `C:\Program Files\ACNA Audio\ACNA MODULAR\` |
+| Patches | `Documents\ACNA Audio\MODULAR\Patches` |
 
 ---
 
@@ -144,4 +144,4 @@ voice. Add DELAY before OUTPUT for space.
 ## 8. Uninstall
 
 Windows Settings → Apps → **ACNA MODULAR** → Uninstall. User patches in
-`Documents\ACNA MODULAR` are kept.
+`Documents\ACNA Audio\MODULAR` are kept.

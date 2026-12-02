@@ -1,6 +1,7 @@
-#include "Plugin/PluginEditor.h"
+﻿#include "Plugin/PluginEditor.h"
 #include "Plugin/PluginProcessor.h"
 #include "Core/Params.h"
+#include "AcnaBrand.h"
 #include <algorithm>
 
 using namespace acna::modular;
@@ -60,7 +61,7 @@ ACNAModularEditor::ACNAModularEditor (ACNAModularProcessor& p)
     {
         proc.setPatch (p);
         localRevision = proc.getPatchRevision();
-        statusText = "PATCH UPDATED  ·  " + juce::String (p.nodes.size()) + " NODES  ·  "
+        statusText = "PATCH UPDATED  Â·  " + juce::String (p.nodes.size()) + " NODES  Â·  "
                      + juce::String (p.connections.size()) + " CABLES";
         repaint();
     };
@@ -219,6 +220,16 @@ void ACNAModularEditor::loadPatch()
 }
 
 //==============================================================================
+bool ACNAModularEditor::keyPressed (const juce::KeyPress& key)
+{
+    if (acna::brandtheme::handleThemeKey (key))
+    {
+        repaint();
+        return true;
+    }
+    return false;
+}
+
 void ACNAModularEditor::paint (juce::Graphics& g)
 {
     g.fillAll (theme::bg);
@@ -228,17 +239,16 @@ void ACNAModularEditor::paint (juce::Graphics& g)
     g.setColour (theme::ink);
     g.fillRect (0, 54, getWidth(), 2);
 
-    g.setColour (theme::ink);
-    g.setFont (theme::titleFont (8.0f));
-    g.drawText ("ACNA", 12, 9, 80, 10, juce::Justification::centredLeft, false);
+    acna::brand::drawMark (g, juce::Rectangle<float> (12.0f, 6.0f, 12.0f, 12.0f),
+                           theme::ink, acna::brand::copper);
     g.setFont (theme::titleFont (18.0f));
     g.drawText ("MODULAR / PATCH", 12, 18, 210, 22, juce::Justification::centredLeft, false);
     g.setColour (theme::muted);
     g.setFont (theme::font (6.8f));
 #if defined (ACNA_MODULAR_FX)
-    g.drawText ("NODE PATCHER  ·  FX  ·  0.4", 13, 39, 190, 10, juce::Justification::centredLeft, false);
+    g.drawText ("NODE PATCHER  Â·  FX  Â·  0.4", 13, 39, 190, 10, juce::Justification::centredLeft, false);
 #else
-    g.drawText ("NODE PATCHER  ·  INSTRUMENT  ·  0.4", 13, 39, 240, 10, juce::Justification::centredLeft, false);
+    g.drawText ("NODE PATCHER  Â·  INSTRUMENT  Â·  0.4", 13, 39, 240, 10, juce::Justification::centredLeft, false);
 #endif
 
     g.setColour (theme::muted);
@@ -253,7 +263,7 @@ void ACNAModularEditor::paint (juce::Graphics& g)
     g.setFont (theme::font (7.0f));
     auto text = statusText.isNotEmpty()
         ? statusText
-        : "READY  ·  DRAG OUTPUT → INPUT TO PATCH  ·  RIGHT-CLICK TO ADD  ·  DEL REMOVES";
+        : "READY  Â·  DRAG OUTPUT â†’ INPUT TO PATCH  Â·  RIGHT-CLICK TO ADD  Â·  DEL REMOVES";
     g.drawText (text, statusArea.reduced (12, 0), juce::Justification::centredLeft, true);
 
     g.setColour (theme::paper);
@@ -262,7 +272,7 @@ void ACNAModularEditor::paint (juce::Graphics& g)
     g.fillRect (0, getHeight() - 94, getWidth(), 1);
     g.setColour (theme::muted);
     g.setFont (theme::font (6.8f));
-    g.drawText ("KEYBOARD  C1 → C7  ·  MIDI IN", 14, getHeight() - 92, 300, 10,
+    g.drawText ("KEYBOARD  C1 â†’ C7  Â·  MIDI IN", 14, getHeight() - 92, 300, 10,
                 juce::Justification::centredLeft, false);
 }
 
@@ -338,3 +348,4 @@ void ACNAModularEditor::timerCallback()
         }
     }
 }
+
